@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cảm ơn bạn | Bravinall</title>
+<meta name="description" content="Bravinall đã nhận email của bạn vào danh sách chờ.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="assets/icon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Unbounded:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="assets/site.css">
+<style>.mid{min-height:70svh;display:flex;align-items:center}.mid h1{font-size:clamp(34px,6vw,64px);letter-spacing:-.03em}</style>
+</head>
+<body>
+<header class="bar">
+  <div class="wrap">
+    <a class="logo" href="index.html"><i aria-hidden="true"></i>Bravinall</a>
+    <nav class="nav" aria-label="Sản phẩm">
+      <a href="bravin.html">Bravin</a>
+      <a href="antifact.html">Antifact</a>
+      <a href="micron.html">Micron</a>
+      <a href="dich-vu.html">Dịch vụ</a>
+      <a class="cta" href="tai-mien-phi.html">Dùng miễn phí</a>
+    </nav>
+  </div>
+</header>
+
+<main class="mid">
+  <div class="wrap">
+    <p class="eyebrow" id="nhan">Đã nhận</p>
+    <h1 style="margin-top:16px" id="tieu-de">Cảm ơn bạn.</h1>
+    <p class="muted" style="margin-top:18px;max-width:46ch" id="than">Mình đã ghi email của bạn vào danh sách chờ. Có bản tải mới hoặc hướng dẫn mới, mình sẽ gửi cho bạn.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:30px">
+      <a class="btn primary" href="https://bravin.vtvcab17.workers.dev/" target="_blank" rel="noopener">Mở Bravin ngay</a>
+      <a class="btn" href="index.html">Về trang chủ</a>
+    </div>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>© 2026 Phạm Việt Hà</span>
+    <a href="index.html">Bravinall</a><a href="tai-mien-phi.html">Tải miễn phí</a><a href="dich-vu.html">Dịch vụ</a>
+    <span class="tc">Bravinall</span>
+  </div>
+</footer>
+<script>
+(function () {
+  var loi = new URLSearchParams(location.search).get("loi");
+  if (!loi) return;
+  document.getElementById("nhan").textContent = "Chưa gửi được";
+  document.getElementById("tieu-de").textContent = "Chưa ghi được email.";
+  document.getElementById("than").textContent = loi.slice(0, 200);
+})();
+</script>
+</body>
+</html>

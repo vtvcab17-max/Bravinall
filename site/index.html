@@ -3,11 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Bravinall</title>
-<meta name="description" content="Bravinall: hệ sinh thái công cụ sáng tạo của Phạm Việt Hà. Antifact để thiết kế, Bravin để dựng video, Micron để mở rộng bằng AI.">
+<title>Bravinall — Antifact, Bravin, Micron: bộ công cụ sáng tạo miễn phí</title>
+<meta name="description" content="Bravinall: hệ sinh thái công cụ sáng tạo của Phạm Việt Hà. Antifact để thiết kế, Bravin để dựng video, Micron để mở rộng bằng AI. Dùng miễn phí ngay trên trình duyệt.">
+<link rel="canonical" href="https://bravinall.vtvcab17.workers.dev/">
 <link rel="icon" href="assets/icon-32.png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bravinall">
+<meta property="og:locale" content="vi_VN">
+<meta property="og:url" content="https://bravinall.vtvcab17.workers.dev/">
 <meta property="og:title" content="Bravinall: Antifact, Bravin, Micron">
 <meta property="og:description" content="Hệ sinh thái công cụ sáng tạo: Antifact để thiết kế, Bravin để dựng video, Micron để mở rộng bằng AI.">
+<meta property="og:image" content="https://bravinall.vtvcab17.workers.dev/assets/og-bravinall.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Unbounded:wght@500;600;700&display=swap">
@@ -116,7 +124,10 @@
       <a href="bravin.html">Bravin</a>
       <a href="antifact.html">Antifact</a>
       <a href="micron.html">Micron</a>
-      
+      <a href="dich-vu.html">Dịch vụ</a>
+      <a href="blog/index.html">Bài viết</a>
+      <a href="pham-viet-ha.html">Phạm Việt Hà</a>
+      <a class="cta" href="tai-mien-phi.html">Dùng miễn phí</a>
     </nav>
   </div>
 </header>
@@ -147,6 +158,35 @@
         </div>
         <div class="dist"><span>≈ 11.800 km</span><span id="clkDiff">lệch 14 giờ</span></div>
       </aside>
+    </div>
+  </section>
+
+  <section class="band" id="dung-mien-phi">
+    <div class="wrap">
+      <div>
+        <p class="eyebrow">Miễn phí · Bravin 4.9.1</p>
+        <h2 style="margin-top:14px">Dựng video ngay trên trình duyệt. Không cần cài, không cần tài khoản.</h2>
+        <p>Antifact để thiết kế, Bravin để dựng video, Micron để mở rộng bằng AI — cả ba chạy trên chính thiết bị bạn đang cầm. Mở ra là dùng được.</p>
+        <div class="cta">
+          <a class="btn primary" href="tai-mien-phi.html">Tải Bravin miễn phí
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4v12M6 11l6 6 6-6M4 20h16"/></svg></a>
+          <a class="btn" href="https://bravin.vtvcab17.workers.dev/" target="_blank" rel="noopener">Mở thẳng bản web</a>
+        </div>
+        <p class="fine">Dự án và video nằm trên máy bạn. Bravin không tải tư liệu của bạn lên máy chủ nào.</p>
+      </div>
+      <div class="wait">
+        <h3>Danh sách chờ Bravin</h3>
+        <p class="sub">Có bản tải mới hoặc hướng dẫn mới, mình gửi bạn trước.</p>
+        <form data-dangky method="post" action="/api/dang-ky">
+          <label class="bay" for="e-home">Email</label>
+          <input id="e-home" type="email" name="email" placeholder="email@cua-ban.com" required autocomplete="email" maxlength="200">
+          <input type="hidden" name="nguon" value="trang-chu">
+          <div class="bay" aria-hidden="true"><label for="w-home">Đừng điền ô này</label><input id="w-home" type="text" name="website" tabindex="-1" autocomplete="off"></div>
+          <button type="submit">Nhận tin</button>
+        </form>
+        <p class="bao" role="status" aria-live="polite"></p>
+        <p class="rieng-tu">Email lưu trên Cloudflare D1 — cơ sở dữ liệu riêng của Bravinall, chỉ Phạm Việt Hà đọc được. Không bán, không chia sẻ cho bên thứ ba.</p>
+      </div>
     </div>
   </section>
 
@@ -208,6 +248,32 @@
     </div>
   </section>
 
+  <section class="sec wrap" id="dich-vu">
+    <div class="sec-head">
+      <h2>Cần người làm hộ?</h2>
+      <p class="muted">Công cụ thì miễn phí. Khi bạn cần thời gian làm việc của con người, Bravinall nhận ba việc sau — giá công khai, báo giá trước khi làm.</p>
+    </div>
+    <div class="price">
+      <div class="pcard">
+        <span class="k">Dựng video</span><h3>Thuê dựng theo giờ</h3>
+        <p class="num">50–100 USD<small>mỗi giờ làm việc</small></p>
+      </div>
+      <div class="pcard">
+        <span class="k">Phát triển</span><h3>Plugin riêng cho Bravin</h3>
+        <p class="num">5.000–15.000 USD<small>mỗi dự án</small></p>
+      </div>
+      <div class="pcard">
+        <span class="k">Đào tạo</span><h3>Đào tạo cho đội của bạn</h3>
+        <p class="num">2.000–5.000 USD<small>mỗi chương trình</small></p>
+      </div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:24px">
+      <a class="btn primary" href="dich-vu.html">Xem chi tiết dịch vụ
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <a class="btn" href="dich-vu.html#lien-he">Gửi yêu cầu báo giá</a>
+    </div>
+  </section>
+
   <section class="sec wrap" id="gioi-thieu">
     <div class="about">
       <p class="big rise">Làm công cụ sáng tạo mà ai cũng dùng được, trên chính thiết bị họ đang cầm.</p>
@@ -228,11 +294,12 @@
 <footer class="foot">
   <div class="wrap">
     <span>© 2026 Phạm Việt Hà</span>
-    <a href="bravin.html">Bravin</a><a href="antifact.html">Antifact</a><a href="micron.html">Micron</a>
-    <span class="tc">Bravinall</span>
+    <a href="bravin.html">Bravin</a><a href="antifact.html">Antifact</a><a href="micron.html">Micron</a><a href="tai-mien-phi.html">Tải miễn phí</a><a href="dich-vu.html">Dịch vụ</a>
+    <a href="blog/index.html">Bài viết</a><a href="pham-viet-ha.html">Phạm Việt Hà</a><a href="https://www.youtube.com/@havvkingofficial" target="_blank" rel="noopener">YouTube</a><a href="https://www.tiktok.com/@havvking" target="_blank" rel="noopener">TikTok</a><span class="tc">Bravinall</span>
   </div>
 </footer>
 <script src="assets/site.js"></script>
+<script src="assets/dang-ky.js"></script>
 <script>
 (function () {
   const f = tz => new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: tz });

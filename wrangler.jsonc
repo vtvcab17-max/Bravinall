@@ -1,7 +1,23 @@
 {
   "name": "bravinall",
   "compatibility_date": "2025-10-01",
+  "main": "./src/worker.js",
   "assets": {
-    "directory": "./site"
-  }
+    "directory": "./site",
+    "binding": "ASSETS"
+  },
+
+  // Danh sách chờ email. Trước khi deploy lần đầu phải tạo cơ sở dữ liệu
+  // (miễn phí, không cần thẻ) rồi dán database_id thật vào đây:
+  //   npx wrangler d1 create bravinall-danh-sach-cho
+  //   npx wrangler d1 execute bravinall-danh-sach-cho --remote --file=schema.sql
+  // Chưa dán id thật thì xoá cả khối "d1_databases" này đi: trang vẫn chạy,
+  // riêng form danh sách chờ sẽ báo "chưa bật" thay vì nuốt email của khách.
+  "d1_databases": [
+    {
+      "binding": "DANH_SACH_CHO",
+      "database_name": "bravinall-danh-sach-cho",
+      "database_id": "CHUA_TAO_CAN_CHU_DAN_ID_THAT"
+    }
+  ]
 }

@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /cam-on.html
+
+Sitemap: https://bravinall.vtvcab17.workers.dev/sitemap.xml
