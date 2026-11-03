@@ -10,7 +10,7 @@
 <meta property="og:description" content="Hệ sinh thái công cụ sáng tạo: Antifact để thiết kế, Bravin để dựng video, Micron để mở rộng bằng AI, Micow để làm nhạc.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Unbounded:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Handjet:wght@900&family=VT323&family=Be+Vietnam+Pro:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Unbounded:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="assets/site.css">
 <style>
 .hero{padding-block:clamp(48px,9vw,120px) clamp(40px,6vw,80px)}
@@ -119,6 +119,25 @@
   .facts{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){.route .dot{display:none}.link{animation:none}}
+
+/* thẻ game Vạn Linh Đảo: tông sơn mài của game */
+.vld{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,.9fr);gap:28px;align-items:center;padding:28px;border-radius:var(--r);
+  background:linear-gradient(160deg,#45201a,#2a1512 60%,#17405c);border:2px solid #9c7a33;box-shadow:0 0 0 3px #140a08;color:#f6ecd2}
+.vld-ic{width:120px;height:120px;image-rendering:pixelated;border-radius:24px;box-shadow:0 0 0 3px #140a08;transition:transform .4s}
+.vld:hover .vld-ic{transform:rotate(-4deg) scale(1.05)}
+.vld h3{font:900 clamp(44px,5vw,64px)/.9 "Handjet","VT323",var(--f-display);letter-spacing:.01em;margin-top:12px;text-shadow:0 3px 0 #b8352a}
+.vld .st{display:inline-block;font:500 11px/1 var(--f-mono);letter-spacing:.12em;text-transform:uppercase;padding:7px 10px;border-radius:999px;border:1px solid #e8b84f}
+.vld .st.live{background:#e8b84f;border-color:#e8b84f;color:#2a1512}
+.vld-tag{font:400 22px/1.2 "VT323",var(--f-mono);color:#e8b84f;margin-top:8px}
+.vld p:not(.vld-tag){color:#cdbf9e;margin-top:10px;max-width:56ch}
+.vld-cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.vld-play{display:inline-flex;align-items:center;height:50px;padding:0 22px;border-radius:8px;text-decoration:none;font:900 24px/1 "Handjet",var(--f-display);color:#2a1512;background:linear-gradient(180deg,#ffd77a,#e8b84f 55%,#c9932f);border:2px solid #fff3c4;box-shadow:0 0 0 3px #140a08,0 5px 0 #7a4e14}
+.vld-play:active{transform:translateY(3px);box-shadow:0 0 0 3px #140a08,0 2px 0 #7a4e14}
+.vld-more{display:inline-flex;align-items:center;height:50px;padding:0 18px;border-radius:8px;text-decoration:none;font:600 15px/1 var(--f-body);color:#f6ecd2;border:2px solid #9c7a33}
+.vld-more:hover{border-color:#e8b84f;color:#e8b84f}
+.vld-shot{width:100%;border-radius:8px;box-shadow:0 0 0 3px #140a08,0 0 0 5px #9c7a33;transform:rotate(1.5deg)}
+@media (max-width:1100px){.vld{grid-template-columns:auto minmax(0,1fr)}.vld-shot{grid-column:1/-1;transform:none}}
+@media (max-width:640px){.vld{grid-template-columns:1fr;padding:20px}.vld-ic{width:88px;height:88px}}
 </style>
 </head>
 <body>
@@ -130,6 +149,7 @@
       <a href="antifact.html">Antifact</a>
       <a href="micron.html">Micron</a>
       <a href="micow.html">Micow</a>
+      <a href="van-linh-dao.html">Vạn Linh Đảo<span class="new">MỚI</span></a>
       
     </nav>
   </div>
@@ -205,6 +225,24 @@
     </div>
   </section>
 
+  <section class="sec wrap" id="game">
+    <div class="sec-head">
+      <h2>Game</h2>
+      <p class="muted">Ngoài công cụ sáng tạo, Beta Holding còn làm game. Chơi ngay trên trình duyệt, không cần cài.</p>
+    </div>
+    <div class="vld rise">
+      <img class="vld-ic" src="assets/brand/van-linh-dao.png" alt="Biểu tượng Vạn Linh Đảo" width="192" height="192">
+      <div class="vld-tx">
+        <span class="st live">Đang mở · chơi online</span>
+        <h3>Vạn Linh Đảo</h3>
+        <p class="vld-tag">Vạn vật đều có hồn. Lắng nghe, rồi sống sót.</p>
+        <p>Game chiến thuật sinh tồn trên đảo, đồ họa pixel. Lắng nghe linh vật, dựng xóm làng giữa biển, ra khơi chiếm đảo, rồi vượt bão đánh Thủy Tinh để phi thăng. Cảm hứng từ Sơn Tinh – Thủy Tinh, Thạch Sanh, Thánh Gióng.</p>
+        <div class="vld-cta"><a class="vld-play" href="https://van-linh-dao.vtvcab17.workers.dev/">▶ Vào chơi</a><a class="vld-more" href="van-linh-dao.html">Giới thiệu và cách chơi →</a></div>
+      </div>
+      <img class="vld-shot" src="assets/vld-man-hinh-vao.jpg" alt="Màn hình vào game Vạn Linh Đảo" loading="lazy" width="920" height="600">
+    </div>
+  </section>
+
   <section class="sec wrap" id="he-sinh-thai">
     <div class="sec-head">
       <h2>Một hệ sinh thái, một luồng làm việc</h2>
@@ -253,7 +291,7 @@
 <footer class="foot">
   <div class="wrap">
     <span>© 2026 <a href="https://portfolio.vtvcab17.workers.dev/pham-viet-ha/" rel="author">Phạm Việt Hà</a> · <a href="https://portfolio.vtvcab17.workers.dev/havvking/">HAVVKING</a></span>
-    <a href="bravin.html">Bravin</a><a href="antifact.html">Antifact</a><a href="micron.html">Micron</a><a href="micow.html">Micow</a>
+    <a href="bravin.html">Bravin</a><a href="antifact.html">Antifact</a><a href="micron.html">Micron</a><a href="micow.html">Micow</a><a href="van-linh-dao.html">Vạn Linh Đảo</a>
     <span class="tc">Bravinall</span>
   </div>
 </footer>

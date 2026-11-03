@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vạn Linh Đảo · Game chiến thuật sinh tồn trên đảo, chơi trên trình duyệt</title>
+<meta name="description" content="Vạn Linh Đảo: game chiến thuật sinh tồn trên đảo, đồ họa pixel, chơi online ngay trên trình duyệt điện thoại và máy tính. Lắng nghe vạn vật, dựng xóm làng giữa biển, vượt bão đánh Thủy Tinh để phi thăng.">
+<link rel="canonical" href="https://bravinall.vtvcab17.workers.dev/van-linh-dao">
+<link rel="icon" href="assets/brand/van-linh-dao.png">
+<meta name="theme-color" content="#2a1512">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Vạn Linh Đảo · Vạn vật đều có hồn. Lắng nghe, rồi sống sót.">
+<meta property="og:description" content="Game chiến thuật sinh tồn trên đảo, đồ họa pixel, chơi ngay trên trình duyệt. Cảm hứng từ Sơn Tinh – Thủy Tinh, Thạch Sanh, Thánh Gióng.">
+<meta property="og:url" content="https://bravinall.vtvcab17.workers.dev/van-linh-dao">
+<meta property="og:image" content="https://bravinall.vtvcab17.workers.dev/assets/vld-og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;800&family=Handjet:wght@700;900&family=VT323&family=JetBrains+Mono:wght@500&family=Unbounded:wght@500;600&display=swap">
+<link rel="stylesheet" href="assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"VideoGame","name":"Vạn Linh Đảo","url":"https://bravinall.vtvcab17.workers.dev/van-linh-dao","image":"https://bravinall.vtvcab17.workers.dev/assets/brand/van-linh-dao.png","description":"Game chiến thuật sinh tồn trên đảo, đồ họa pixel 32-bit, chơi online trên trình duyệt. Cảm hứng từ truyện dân gian Việt Nam.","genre":["Chiến thuật","Sinh tồn","Mô phỏng xây dựng"],"gamePlatform":["Trình duyệt web","Điện thoại","Máy tính"],"playMode":"MultiPlayer","inLanguage":"vi","publisher":{"@type":"Organization","name":"Beta Holding"},"author":{"@type":"Person","name":"Phạm Việt Hà","alternateName":"HAVVKING","url":"https://portfolio.vtvcab17.workers.dev/"},"potentialAction":{"@type":"PlayAction","target":"https://van-linh-dao.vtvcab17.workers.dev/"}}
+</script>
+<style>
+/* Vạn Linh Đảo: khay sơn mài đỏ son viền vàng, chữ pixel như trong game */
+body{
+  --lacquer:#2a1512;--lacquer-2:#45201a;--lacquer-3:#5e2a1f;--vermilion:#b8352a;
+  --gold:#e8b84f;--gold-dim:#9c7a33;--paper:#f6ecd2;--paper-dim:#cdbf9e;--jade:#5cbf86;--sea:#24668f;--sea-2:#17405c;
+  --f-pixel:"VT323",ui-monospace,monospace;--f-title:"Handjet","VT323",monospace;
+  background:var(--lacquer);color:var(--paper);
+}
+.bar{background:color-mix(in srgb,var(--lacquer) 86%,transparent);border-bottom-color:rgba(232,184,79,.2)}
+.nav a[aria-current="page"]{color:var(--gold);background:var(--lacquer-2)}
+.vl{--r:10px}
+.vl section{padding-block:clamp(64px,9vw,120px)}
+.vl h2{font:900 clamp(40px,6vw,72px)/.95 var(--f-title);letter-spacing:.01em;color:var(--paper);text-shadow:0 3px 0 var(--vermilion),0 6px 0 rgba(0,0,0,.35)}
+.vl h3{font:700 clamp(26px,2.6vw,32px)/1 var(--f-title);color:var(--gold);letter-spacing:.02em}
+.vl p{color:var(--paper-dim)}
+.vl .kick{display:inline-block;font:500 20px/1 var(--f-pixel);letter-spacing:.18em;text-transform:uppercase;color:var(--gold);margin-bottom:14px}
+.lead2{font-size:clamp(17px,1.6vw,20px);max-width:62ch;margin-top:16px}
+/* khay sơn mài */
+.tray{position:relative;background:linear-gradient(180deg,var(--lacquer-2),var(--lacquer));border:2px solid var(--gold-dim);box-shadow:0 0 0 3px #140a08,0 10px 0 rgba(0,0,0,.28);border-radius:10px}
+.tray::before{content:"";position:absolute;inset:6px;border:1px solid rgba(232,184,79,.18);border-radius:6px;pointer-events:none}
+/* nút */
+.play{display:inline-flex;align-items:center;gap:12px;height:62px;padding:0 30px;border-radius:8px;text-decoration:none;
+  font:900 30px/1 var(--f-title);letter-spacing:.04em;color:#2a1512;background:linear-gradient(180deg,#ffd77a,var(--gold) 55%,#c9932f);
+  border:2px solid #fff3c4;box-shadow:0 0 0 3px #140a08,0 6px 0 #7a4e14,0 14px 30px -8px rgba(232,184,79,.6);transition:transform .15s,box-shadow .15s}
+.play:hover{transform:translateY(-2px);box-shadow:0 0 0 3px #140a08,0 8px 0 #7a4e14,0 18px 36px -8px rgba(232,184,79,.75)}
+.play:active{transform:translateY(4px);box-shadow:0 0 0 3px #140a08,0 2px 0 #7a4e14}
+.play svg{width:22px;height:22px}
+.ghost{display:inline-flex;align-items:center;height:62px;padding:0 24px;border-radius:8px;text-decoration:none;font:600 16px/1 var(--f-body);color:var(--paper);border:2px solid var(--gold-dim);background:rgba(0,0,0,.18)}
+.ghost:hover{border-color:var(--gold);color:var(--gold)}
+/* hero: biển + sóng pixel */
+.vhero{position:relative;overflow:hidden;padding-block:clamp(56px,8vw,110px) clamp(80px,10vw,140px)!important;
+  background:radial-gradient(1200px 600px at 70% 20%,rgba(232,184,79,.12),transparent 60%),linear-gradient(180deg,var(--lacquer) 0%,#3a1a15 55%,var(--sea-2) 100%)}
+.vhero .grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(28px,5vw,64px);align-items:center}
+.vhero h1{font:900 clamp(64px,11vw,148px)/.86 var(--f-title);letter-spacing:.01em;color:var(--paper);text-shadow:0 4px 0 var(--vermilion),0 8px 0 #140a08,0 20px 40px rgba(0,0,0,.4);margin:0}
+.vhero .tag{font:400 clamp(24px,2.6vw,32px)/1.15 var(--f-pixel);color:var(--gold);margin-top:18px}
+.vhero .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.vhero .chips span{font:400 19px/1 var(--f-pixel);padding:8px 12px;border-radius:6px;background:rgba(0,0,0,.25);border:1px solid rgba(232,184,79,.35);color:var(--paper)}
+.vhero .cta{display:flex;flex-wrap:wrap;gap:14px;margin-top:30px}
+.vhero .icon{width:112px;height:112px;image-rendering:pixelated;border-radius:24px;box-shadow:0 0 0 3px #140a08,0 10px 24px rgba(0,0,0,.45);margin-bottom:22px;animation:bob 4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-8px) rotate(-2deg)}}
+.phones{position:relative;justify-self:center;width:min(100%,460px);aspect-ratio:46/52}
+.phones .pc{position:absolute;left:0;top:0;width:86%;padding:10px;transform:rotate(-3deg)}
+.phones .pc img{width:100%;border-radius:4px;display:block;image-rendering:auto}
+.phones .ph{position:absolute;right:0;bottom:0;width:38%;padding:7px;border-radius:26px;background:#140a08;box-shadow:0 0 0 2px var(--gold-dim),0 24px 40px rgba(0,0,0,.5);transform:rotate(4deg)}
+.phones .ph img{width:100%;border-radius:20px;display:block}
+.waves{position:absolute;left:0;right:0;bottom:0;height:46px;background:
+  repeating-linear-gradient(90deg,transparent 0 24px,rgba(255,255,255,.08) 24px 48px),
+  linear-gradient(180deg,transparent,rgba(36,102,143,.7));
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='46'%3E%3Cpath d='M0 16h8v-4h8v-4h16v4h8v4h8v30H0z'/%3E%3C/svg%3E") repeat-x bottom/48px 46px;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='46'%3E%3Cpath d='M0 16h8v-4h8v-4h16v4h8v4h8v30H0z'/%3E%3C/svg%3E") repeat-x bottom/48px 46px;
+  animation:sea 6s linear infinite}
+@keyframes sea{to{-webkit-mask-position:48px 100%;mask-position:48px 100%}}
+@media (max-width:900px){.vhero .grid{grid-template-columns:1fr}.phones{width:min(100%,400px)}}
+/* cốt truyện */
+.story{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start;margin-top:30px}
+.story .tray{padding:26px 28px}
+.story .tray p{color:var(--paper);font-size:17px}
+.story .tray p+p{margin-top:14px}
+.story .tray b{color:var(--gold)}
+.legends{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.legends span{font:400 19px/1 var(--f-pixel);padding:7px 11px;border-radius:6px;background:var(--lacquer-3);color:var(--paper)}
+@media (max-width:860px){.story{grid-template-columns:1fr}}
+/* bắt đầu 3 bước */
+.steps3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:30px;counter-reset:s}
+.steps3 .tray{padding:24px}
+.steps3 .n{font:900 56px/1 var(--f-title);color:var(--gold);text-shadow:0 3px 0 var(--vermilion)}
+.steps3 h3{margin:10px 0 8px}
+.steps3 a{color:var(--gold)}
+@media (max-width:860px){.steps3{grid-template-columns:1fr}}
+/* vòng chơi */
+.loop{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:30px}
+.loop .tray{padding:20px 20px 22px;transition:transform .25s}
+.loop .tray:hover{transform:translateY(-4px) rotate(-.4deg)}
+.pix{width:48px;height:48px;image-rendering:pixelated;display:block;margin-bottom:12px}
+.loop h3{font-size:26px;margin-bottom:6px}
+.loop p{font-size:15px}
+/* bảng */
+.tbl{overflow-x:auto;margin-top:26px}
+.tbl table{width:100%;min-width:640px;border-collapse:separate;border-spacing:0;font-size:15px}
+.tbl th,.tbl td{padding:12px 14px;text-align:left;border-bottom:1px solid rgba(232,184,79,.15)}
+.tbl th{font:400 21px/1 var(--f-pixel);color:var(--gold);letter-spacing:.04em;background:rgba(0,0,0,.2)}
+.tbl td:first-child{font:400 22px/1 var(--f-pixel);color:var(--gold)}
+.tbl tr:last-child td{color:var(--paper);font-weight:600}
+.tbl td{color:var(--paper-dim)}
+.perks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}
+.perks .tray{padding:18px}
+.perks b{display:block;font:700 24px/1 var(--f-title);color:var(--gold);margin-bottom:8px}
+.perks p{font-size:14.5px}
+@media (max-width:1000px){.perks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.perks{grid-template-columns:1fr}}
+/* Thủy Tinh */
+.boss{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:28px;align-items:center;margin-top:30px}
+.eye{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:radial-gradient(circle at 50% 50%,#9fe3ff 0 6%,#2a7fb0 7% 18%,#17405c 19% 34%,#0e2a3f 35%);box-shadow:0 0 0 3px #140a08,0 0 0 5px var(--gold-dim)}
+.eye i{position:absolute;inset:8%;border-radius:50%;border:6px dashed rgba(255,255,255,.18);animation:spin 18s linear infinite}
+.eye i:nth-child(2){inset:22%;border-width:5px;animation-duration:11s;animation-direction:reverse}
+.eye i:nth-child(3){inset:36%;border-width:4px;border-color:rgba(232,184,79,.35);animation-duration:7s}
+.eye b{position:absolute;left:0;right:0;bottom:16px;text-align:center;font:400 26px/1 var(--f-pixel);color:var(--paper);text-shadow:0 2px 0 #000}
+@keyframes spin{to{transform:rotate(360deg)}}
+.forms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.forms span{padding:12px 14px;border-radius:8px;background:var(--lacquer-3);font:400 21px/1.1 var(--f-pixel);color:var(--paper)}
+.forms small{display:block;font:500 13px/1.4 var(--f-body);color:var(--paper-dim);margin-top:4px}
+.rules{margin:18px 0 0;padding-left:1.2em;color:var(--paper-dim)}
+.rules li{margin:6px 0}
+.rules b{color:var(--paper)}
+@media (max-width:860px){.boss{grid-template-columns:1fr}.eye{width:min(100%,360px);justify-self:center}}
+/* hải đồ lục giác */
+.hexmap{position:relative;border-radius:12px;overflow:hidden;min-height:340px;margin-top:30px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='48'%3E%3Cpath d='M14 1h28l14 23-14 23H14L0 24z' fill='none' stroke='%23ffffff' stroke-opacity='.08' stroke-width='2'/%3E%3C/svg%3E"),radial-gradient(circle at 70% 45%,#9fe3ff22,transparent 30%),linear-gradient(160deg,#2a7fb0,var(--sea-2) 70%);
+  box-shadow:0 0 0 3px #140a08,0 0 0 5px var(--gold-dim)}
+.hexmap .isl{position:absolute;padding:6px 10px;border-radius:6px;background:rgba(20,10,8,.75);font:400 19px/1 var(--f-pixel);color:var(--paper);white-space:nowrap;transform:translate(-50%,-50%)}
+.hexmap .isl::before{content:"";position:absolute;left:50%;top:100%;width:10px;height:10px;margin-left:-5px;background:var(--jade);border:2px solid #140a08;border-radius:2px}
+.hexmap .isl.q{color:var(--gold)}
+.hexmap .storm{position:absolute;left:70%;top:45%;width:120px;height:120px;margin:-60px;border-radius:50%;border:4px dashed rgba(255,255,255,.4);animation:spin 9s linear infinite}
+.hexmap .boat{position:absolute;left:12%;top:70%;font:400 22px/1 var(--f-pixel);color:var(--gold);animation:sail 12s ease-in-out infinite alternate}
+@keyframes sail{to{left:52%;top:52%}}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+.facts .tray{padding:18px}
+.facts b{display:block;font:700 22px/1.1 var(--f-title);color:var(--gold);margin-bottom:6px}
+.facts p{font-size:14.5px}
+@media (max-width:900px){.facts{grid-template-columns:1fr}}
+/* tướng */
+.heroes{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+.heroes span{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:8px;background:var(--lacquer-2);border:1px solid var(--gold-dim);font:400 21px/1 var(--f-pixel)}
+.heroes span.lg{border-color:var(--gold);color:var(--gold);box-shadow:0 0 18px -6px var(--gold)}
+.heroes small{font:500 12px/1 var(--f-body);color:var(--paper-dim)}
+.cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:22px}
+.cols2 .tray{padding:22px}
+.cols2 ul{margin:10px 0 0;padding-left:1.1em;color:var(--paper-dim)}
+.cols2 li{margin:6px 0}
+.cols2 li b{color:var(--paper)}
+@media (max-width:860px){.cols2{grid-template-columns:1fr}}
+/* hỏi đáp */
+.faq{display:grid;gap:10px;margin-top:26px;max-width:860px}
+.faq details{padding:0 20px;border-radius:8px;background:var(--lacquer-2);border:1px solid rgba(232,184,79,.25)}
+.faq summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:16px;padding:16px 0;font:600 17px/1.35 var(--f-body);color:var(--paper)}
+.faq summary::after{content:"+";font:400 28px/.8 var(--f-pixel);color:var(--gold);transition:transform .25s}
+.faq details[open] summary::after{transform:rotate(45deg)}
+.faq summary::-webkit-details-marker{display:none}
+.faq details p{padding:0 0 18px}
+/* lời mời cuối */
+.final{text-align:center;background:radial-gradient(800px 400px at 50% 0%,rgba(232,184,79,.16),transparent 70%)}
+.final .icon{width:96px;height:96px;image-rendering:pixelated;border-radius:20px;box-shadow:0 0 0 3px #140a08;margin:0 auto 20px;display:block}
+.final p{margin:14px auto 28px;max-width:52ch}
+.foot{border-top-color:rgba(232,184,79,.2)}
+.rise{opacity:0;transform:translateY(22px);transition:opacity .7s,transform .7s}
+.rise.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.rise{opacity:1;transform:none}.vhero .icon,.waves,.eye i,.hexmap .storm,.hexmap .boat{animation:none}}
+@media (max-width:560px){.play{height:58px;font-size:26px;padding:0 22px;width:100%;justify-content:center}.ghost{width:100%;justify-content:center;height:52px}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="wrap">
+    <a class="logo" href="index.html"><i aria-hidden="true"></i>Bravinall</a>
+    <nav class="nav" aria-label="Sản phẩm">
+      <a href="bravin.html">Bravin</a>
+      <a href="antifact.html">Antifact</a>
+      <a href="micron.html">Micron</a>
+      <a href="micow.html">Micow</a>
+      <a href="van-linh-dao.html" aria-current="page">Vạn Linh Đảo</a>
+    </nav>
+  </div>
+</header>
+
+<main class="vl">
+  <section class="vhero">
+    <div class="wrap grid">
+      <div class="rise">
+        <img class="icon" src="assets/brand/van-linh-dao.png" alt="Biểu tượng Vạn Linh Đảo" width="192" height="192">
+        <span class="kick">Beta Holding giới thiệu</span>
+        <h1>Vạn Linh Đảo</h1>
+        <p class="tag">Vạn vật đều có hồn. Lắng nghe, rồi sống sót.</p>
+        <p class="lead2">Game chiến thuật sinh tồn trên đảo, đồ họa pixel, chơi online ngay trên trình duyệt. Dựng lại xóm làng giữa biển, ra khơi chiếm đảo, rồi vượt bão đánh Thủy Tinh để phi thăng.</p>
+        <div class="chips"><span>Chơi trên trình duyệt</span><span>Điện thoại và máy tính</span><span>Đăng nhập bằng Gmail</span><span>Chơi online</span></div>
+        <div class="cta">
+          <a class="play" href="https://van-linh-dao.vtvcab17.workers.dev/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3h3v2h3v2h3v2h3v2h2v2h-2v2h-3v2h-3v2H9v2H6z"/></svg>Vào chơi</a>
+          <a class="ghost" href="#cach-choi">Xem cách chơi</a>
+        </div>
+      </div>
+      <div class="phones rise" aria-hidden="true">
+        <div class="pc tray"><img src="assets/vld-man-hinh-vao.jpg" alt=""></div>
+        <div class="ph"><img src="assets/vld-dien-thoai.jpg" alt=""></div>
+      </div>
+    </div>
+    <div class="waves" aria-hidden="true"></div>
+  </section>
+
+  <section class="wrap" id="cot-truyen">
+    <span class="kick rise">Cốt truyện</span>
+    <h2 class="rise">Đêm rằm tháng Bảy, trăng đỏ như máu.</h2>
+    <div class="story">
+      <div class="tray rise">
+        <p><b>Thủy Tinh</b>, thần nước năm xưa thua Sơn Tinh, nổi giận dâng nước nhấn chìm đất liền, xé đất thành muôn vạn hòn đảo nhỏ: <b>Vạn Đảo</b>.</p>
+        <p>Bạn tỉnh dậy trên một mỏm đảo trơ trọi, tay vẫn cầm cái cuốc rỉ đang sửa dở. Rồi cái cuốc cất tiếng nói: nó chính là cuốc của Sơn Tinh. Từ đêm ấy, bạn nghe được <b>tiếng lòng của vạn vật</b>.</p>
+      </div>
+      <div class="tray rise">
+        <p>Túp lều, hàng rào, chiếc thuyền thúng đều có hồn, biết đói, biết vui, biết dỗi. Lắng nghe chúng, chăm chúng, cùng chúng lớn lên.</p>
+        <p>Dựng lại xóm làng giữa biển, kết bạn hoặc đột kích những người lưu lạc khác. Và mỗi tuần, khi Thủy Tinh trỗi dậy ở <b>Mắt Bão</b>, hãy là người dám vượt bão đánh bại hắn để <b>phi thăng</b>.</p>
+        <div class="legends"><span>Sơn Tinh – Thủy Tinh</span><span>Thạch Sanh</span><span>Thánh Gióng</span><span>An Dương Vương</span><span>Lạc Long Quân</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" id="cach-choi">
+    <span class="kick rise">Bắt đầu trong 3 bước</span>
+    <h2 class="rise">Không cần cài đặt.</h2>
+    <div class="steps3">
+      <div class="tray rise"><div class="n">1</div><h3>Mở game</h3><p>Bấm <a href="https://van-linh-dao.vtvcab17.workers.dev/">Vào chơi</a> trên điện thoại hoặc máy tính. Game chạy ngay trong trình duyệt.</p></div>
+      <div class="tray rise"><div class="n">2</div><h3>Đăng nhập Gmail</h3><p>Đăng nhập bằng tài khoản Google để giữ đảo trên mọi máy. Game chỉ dùng mã tài khoản và tên hiển thị, không đọc Gmail, không lưu email.</p></div>
+      <div class="tray rise"><div class="n">3</div><h3>Theo Rùa Vàng</h3><p>Chỉnh nhân vật, rồi làm theo lời dặn của Rùa Vàng: mũi tên vàng chỉ chỗ cần bấm ở mỗi bước đầu tiên.</p></div>
+    </div>
+  </section>
+
+  <section class="wrap" id="vong-choi">
+    <span class="kick rise">Vòng chơi</span>
+    <h2 class="rise">Nhặt, chăm, xây, ra khơi.</h2>
+    <div class="loop">
+      <div class="tray rise"><canvas class="pix" data-pix="leaf" width="12" height="12"></canvas><h3>1. Nhặt nhạnh</h3><p>Chạm bụi cỏ, cây dừa, bụi tre, đá, sắt vụn, gỗ trôi để lấy tài nguyên.</p></div>
+      <div class="tray rise"><canvas class="pix" data-pix="heart" width="12" height="12"></canvas><h3>2. Lắng nghe, cho ăn</h3><p>Mỗi linh vật (Nhà chính, Cuốc, Lũy tre, Thuyền) thích món riêng. Cho ăn đúng món thì vui, tích linh khí nhanh.</p></div>
+      <div class="tray rise"><canvas class="pix" data-pix="up" width="12" height="12"></canvas><h3>3. Tiến hóa</h3><p>Đủ linh khí và vật liệu thì xây lên bậc mới. Bậc càng cao xây càng lâu: 1 phút, 10 phút, 1 giờ, 4 giờ.</p></div>
+      <div class="tray rise"><canvas class="pix" data-pix="flag" width="12" height="12"></canvas><h3>4. Khai hoang</h3><p>Mở thêm ô đất sát biển. Mở càng nhiều càng tốn tài nguyên.</p></div>
+      <div class="tray rise"><canvas class="pix" data-pix="sword" width="12" height="12"></canvas><h3>5. Chế tạo</h3><p>Rèn trang bị, nâng đội đồng hành. Trang bị cất ở nhà tăng sức cho mọi trận.</p></div>
+      <div class="tray rise"><canvas class="pix" data-pix="boat" width="12" height="12"></canvas><h3>6. Ra khơi</h3><p>Đánh đảo hoang lấy tài nguyên, hòm báu; đột kích đảo người khác. Thuyền tốt thì đi nhanh, chiến lợi phẩm về tới bến mới nhận.</p></div>
+      <div class="tray rise"><canvas class="pix" data-pix="storm" width="12" height="12"></canvas><h3>7. Vượt bão</h3><p>Đánh Thủy Tinh ở Mắt Bão để phi thăng và lên bảng xếp hạng.</p></div>
+    </div>
+  </section>
+
+  <section class="wrap" id="thang-cap">
+    <span class="kick rise">Thăng cấp</span>
+    <h2 class="rise">Mỗi linh vật năm bậc, năm hình dạng.</h2>
+    <div class="tray tbl rise">
+      <table>
+        <thead><tr><th>Bậc</th><th>Nhà chính</th><th>Cuốc</th><th>Lũy tre</th><th>Thuyền</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>Túp Lều Lá</td><td>Cuốc Rỉ</td><td>Hàng Rào Tre</td><td>Thuyền Thúng</td></tr>
+          <tr><td>2</td><td>Nhà Tranh Vách Đất</td><td>Cuốc Sắt</td><td>Rào Tre Gai</td><td>Ghe Nan</td></tr>
+          <tr><td>3</td><td>Nhà Sàn Tre</td><td>Cuốc Thép Ròng</td><td>Lũy Tre Làng</td><td>Ghe Bầu</td></tr>
+          <tr><td>4</td><td>Nhà Rường Gỗ Lim</td><td>Cuốc Phá Đá</td><td>Lũy Tre Ba Lớp</td><td>Thuyền Buồm Nâu</td></tr>
+          <tr><td>5</td><td>Loa Thành Chín Vòng</td><td>Cuốc Dời Non</td><td>Lũy Tre Ngàn Năm</td><td>Thuyền Rồng Lạc Hồng</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="perks">
+      <div class="tray rise"><b>Nhà chính</b><p>Kho lớn dần tới 6.000, đất tới 140 ô, giữ phần tài nguyên không bị cướp. Bậc 2 mở đột kích, bậc 3 mở Mắt Bão.</p></div>
+      <div class="tray rise"><b>Cuốc</b><p>Nhặt nhanh tới ×3, khai hoang rẻ tới 40%, chủ đảo đánh mạnh thêm. Mở chế tạo Giáo và Bùa Ngọc.</p></div>
+      <div class="tray rise"><b>Lũy tre</b><p>Tường chắn khi bị đột kích, máu từ 60 tới 1.600, phản gai tới 35%. Mở chế tạo Khiên.</p></div>
+      <div class="tray rise"><b>Thuyền</b><p>Đi một ô biển nhanh dần từ 15 xuống 5 giây. Bậc 3 trở lên mới vượt được vùng bão.</p></div>
+    </div>
+  </section>
+
+  <section class="wrap" id="thuy-tinh">
+    <span class="kick rise">Trùm tuần · Mắt Bão</span>
+    <h2 class="rise">Thủy Tinh và phi thăng.</h2>
+    <div class="boss">
+      <div class="eye rise" aria-hidden="true"><i></i><i></i><i></i><b>MẮT BÃO</b></div>
+      <div class="rise">
+        <p class="lead2" style="margin-top:0">Thủy Tinh là trùm chung của cả Hải Khu. Không ai hạ được một mình: mọi người cùng góp sát thương vào thanh máu chung cả tuần.</p>
+        <div class="forms">
+          <span>Hồng Thủy<small>đánh cả đội</small></span>
+          <span>Bão Tố<small>đánh liên hoàn</small></span>
+          <span>Thủy Quái Vương<small>phản đòn</small></span>
+          <span>Hải Long<small>phun độc</small></span>
+        </div>
+        <ul class="rules">
+          <li>Mỗi tuần một dạng, hồi sinh lúc <b>thứ Hai 00:00</b> giờ Việt Nam.</li>
+          <li>Cần <b>Nhà chính bậc 5, thuyền bậc 5</b>; chỉ trang bị mang lên thuyền mới có tác dụng.</li>
+          <li>Bị diệt sạch thì mất trang bị mang theo, thuyền bị đánh chìm về lại Thuyền Thúng.</li>
+          <li><b>Thiên Môn</b> chỉ mở cho người góp nhiều sát thương nhất: mỗi tuần tối đa 3 người mỗi Hải Khu thành <b>Tiên Nhân</b>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" id="hai-do">
+    <span class="kick rise">Thế giới</span>
+    <h2 class="rise">Hải đồ lục giác, 120 × 80 ô.</h2>
+    <div class="hexmap rise" aria-label="Minh hoạ hải đồ">
+      <span class="isl" style="left:18%;top:28%">Đảo Rừng</span>
+      <span class="isl" style="left:34%;top:62%">Đảo Đá</span>
+      <span class="isl" style="left:48%;top:24%">Đảo Ngọc Trai</span>
+      <span class="isl" style="left:86%;top:22%">Đảo Quặng</span>
+      <span class="isl q" style="left:84%;top:78%">???</span>
+      <span class="isl" style="left:58%;top:84%">Hang hải tặc</span>
+      <span class="storm" aria-hidden="true"></span>
+      <span class="boat" aria-hidden="true">⛵</span>
+    </div>
+    <div class="facts">
+      <div class="tray rise"><b>Vùng biển cấp 1–10</b><p>Vành ngoài lặng sóng, càng vào gần Mắt Bão càng giàu và càng nguy hiểm. Sương mù chỉ tan quanh đảo nhà và nơi bạn đã đi qua.</p></div>
+      <div class="tray rise"><b>Khoảng 240 đảo, 120 hang quái</b><p>Đảo Rừng, Đá, Quặng, Ngọc Trai, Dừa và Đảo Bí Ẩn hiện "???", giàu gấp đôi. Thắng quái canh đảo thì cắm cờ chủ quyền.</p></div>
+      <div class="tray rise"><b>Đảo của bạn sinh tài nguyên</b><p>Đảo đã cắm cờ sinh tài nguyên mỗi giờ. Xây Xưởng Khai Thác, Đồn Tiền Tiêu, Tháp Canh để giữ đảo.</p></div>
+    </div>
+  </section>
+
+  <section class="wrap" id="tran-danh">
+    <span class="kick rise">Trận đánh và tướng</span>
+    <h2 class="rise">Bàn cờ 12 × 5, tướng từ truyền thuyết Việt.</h2>
+    <p class="lead2 rise">Hai bên dàn quân trên bàn cờ. Mỗi tướng dẫn một toán lính chibi: khiên mây, cung thủ, nỏ thủ, lính rìu, thủy binh. Cận chiến xông lên, hàng sau bắn tên. Trận giữa hai người chơi phải xem hết, không tua.</p>
+    <div class="heroes rise">
+      <span class="lg">Thánh Gióng <small>truyền thuyết</small></span><span class="lg">Sơn Tinh <small>truyền thuyết</small></span><span class="lg">Lạc Long Quân <small>truyền thuyết</small></span>
+      <span>Âu Cơ <small>sử thi</small></span><span>Cao Lỗ <small>sử thi</small></span>
+      <span>Nữ Tướng Hải Âu</span><span>Thủ Lĩnh Nghĩa Quân</span><span>Lão Ngư Mắt Bão</span><span>Thầy Lang Đảo</span>
+    </div>
+    <div class="cols2">
+      <div class="tray rise"><h3>Đồng đội và trang bị</h3><ul>
+        <li><b>Chủ Đảo</b> (chính là bạn), <b>Lâm Bảo Ngọc</b> võ sư Bình Định, <b>Đặng Thu Hà</b> dược sĩ, <b>Hồ Minh Châu</b> sinh viên Bách Khoa phóng sét.</li>
+        <li><b>Giáo Sắt Thạch Sanh</b> +10% công, <b>Khiên Mây Thánh Gióng</b> +10% thủ, <b>Thuốc Nam Bà Đỡ</b> +12% máu, <b>Bùa Ngọc Lạc Long</b>.</li>
+        <li>Vũ khí truyền thuyết: Nỏ Thần Kim Quy, Roi Sắt Phù Đổng, Đinh Ba Lạc Long, Gậy Thần Tản Viên.</li></ul></div>
+      <div class="tray rise"><h3>Linh Thạch và Vòng Quay</h3><ul>
+        <li>Linh Thạch kiếm ngay trong game: chiếm đảo, đảo bí ẩn, hang quái, hòm quý, phi thăng.</li>
+        <li><b>Vòng Quay Vạn Linh</b> công khai tỉ lệ từng giải; 60 lần chưa ra đồ truyền thuyết thì lần thứ 60 chắc chắn ra.</li>
+        <li>Tướng ra trùng thì lên sao, tối đa 5★, mỗi sao +20% chỉ số.</li></ul></div>
+    </div>
+  </section>
+
+  <section class="wrap" id="thanh-bang">
+    <span class="kick rise">Sống trên đảo</span>
+    <h2 class="rise">Một thành bang giữa biển.</h2>
+    <div class="cols2">
+      <div class="tray rise"><h3>Khí hậu và nông trại</h3><ul>
+        <li>Một ngày trong game dài 2 giờ thật, có ngày và đêm, bốn mùa; thời tiết đổi theo vùng biển: nắng, mưa, giông, sương mù, bão.</li>
+        <li>Mưa làm lúa lớn nhanh nhưng dây cung ướt; xuôi gió thuyền đi nhanh.</li>
+        <li>Ruộng lúa, vườn rau thuốc, nương dâu, chuồng gà lợn, ao cá; cối xay, bếp lương, nhà thuốc, khung cửi.</li></ul></div>
+      <div class="tray rise"><h3>Bạn bè, chợ và liên minh</h3><ul>
+        <li>Kết bạn bằng ID, nhắn riêng xuyên Hải Khu.</li>
+        <li>Chợ thế giới: mua bán, đặt mua, đấu giá; thương hội và liên minh tối đa 3 đồng minh.</li>
+        <li>Người mới có khiên bảo hộ 24 giờ; ba bảng xếp hạng: Sức mạnh, Thủy Tinh tuần, Phi thăng.</li></ul></div>
+    </div>
+  </section>
+
+  <section class="wrap" id="hoi-dap">
+    <span class="kick rise">Hỏi đáp</span>
+    <h2 class="rise">Trước khi vào đảo.</h2>
+    <div class="faq rise">
+      <details><summary>Có cần cài đặt gì không?</summary><p>Không. Vạn Linh Đảo chạy ngay trong trình duyệt trên điện thoại và máy tính. Bấm Vào chơi là xong.</p></details>
+      <details><summary>Vì sao phải đăng nhập Google?</summary><p>Để giữ đảo của bạn trên mọi máy. Game chỉ nhận mã tài khoản và tên hiển thị Google, không đọc Gmail, không lưu email.</p></details>
+      <details><summary>Đổi máy có mất đảo không?</summary><p>Không. Đảo được lưu trên máy chủ theo tài khoản; đăng nhập cùng tài khoản Google ở máy khác là thấy lại đảo.</p></details>
+      <details><summary>Chơi với người khác thế nào?</summary><p>Mỗi Hải Khu là một thế giới chung nhiều người. Bạn có thể kết bạn, nhắn riêng, lập thương hội, liên minh, hoặc đột kích đảo người khác. Thủy Tinh thì cả Hải Khu cùng đánh.</p></details>
+      <details><summary>Có công bằng không?</summary><p>Máy chủ tính mọi hành động theo đúng luật chơi; máy người chơi bị sửa dữ liệu hoặc lệch giờ sẽ được trả về trạng thái đúng. Bản chính thức không có nút tăng tốc thời gian.</p></details>
+    </div>
+  </section>
+
+  <section class="final">
+    <div class="wrap">
+      <img class="icon rise" src="assets/brand/van-linh-dao.png" alt="" width="192" height="192">
+      <h2 class="rise">Hòn đảo của bạn đang đợi.</h2>
+      <p class="rise">Mở trình duyệt, đăng nhập Gmail, và nghe cái cuốc rỉ cất tiếng nói.</p>
+      <a class="play rise" href="https://van-linh-dao.vtvcab17.workers.dev/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3h3v2h3v2h3v2h3v2h2v2h-2v2h-3v2h-3v2H9v2H6z"/></svg>Vào chơi</a>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>© 2026 Beta Holding · <a href="https://portfolio.vtvcab17.workers.dev/pham-viet-ha/" rel="author">Phạm Việt Hà</a></span>
+    <a href="bravin.html">Bravin</a><a href="antifact.html">Antifact</a><a href="micron.html">Micron</a><a href="micow.html">Micow</a><a href="van-linh-dao.html">Vạn Linh Đảo</a>
+    <span class="tc">Bravinall</span>
+  </div>
+</footer>
+<script>
+(() => {
+  // biểu tượng pixel 12×12 vẽ bằng mã, cùng tinh thần đồ hoạ của game
+  const P = { o: "#140a08", g: "#e8b84f", y: "#ffd77a", r: "#b8352a", j: "#5cbf86", d: "#2f7d55", s: "#24668f", w: "#f6ecd2", b: "#7a4e14", c: "#9fe3ff" };
+  const ART = {
+    leaf:  ["....oooo....","...ojjjjo...","..ojjjjjjo..",".ojjdjjjjjo.",".ojjjdjjjjo.","ojjjjjdjjjjo","ojjjjjjdjjjo",".ojjjjjjdjo.","..ojjjjjjdo.","...oooooobo.","........obo.",".........oo."],
+    heart: ["............","..ooo..ooo..",".orrro.oyro.","orrrrrorrrro","orrrrrrrrrro","orrrrrrrrrro",".orrrrrrrro.","..orrrrrro..","...orrrro...","....orro....",".....oo.....","............"],
+    up:    [".....oo.....","....oggo....","...oggggo...","..oggggggo..",".oggggggggo.","oooooggooooo","....oggo....","....oggo....","....oggo....","....oggo....","....oooo....","............"],
+    flag:  ["oo..........","owoooooooo..","owrrrrrrrro.","owrrrggrrro.","owrrggggrro.","owrrrggrrro.","owrrrrrrrro.","owoooooooo..","ow..........","ow..........","ow..........","oooo........"],
+    sword: ["..........oo",".........owo","........owo.",".......owo..","......owo...","..o..owo....","..oowwo.....","...obbo.....","..obbbo.....",".obbo.oo....","obbo........","oo.........."],
+    boat:  ["......o.....","......ow....","......oww...","......owww..","......owwww.","......o.....","oooooooooooo","obbbbbbbbbbo",".obbbbbbbbo.","..oooooooo..","ssssssssssss","s.ss.ss.ss.s"],
+    storm: ["...oooooo...","..occccco...",".occoooccco.","occo....occo","oco..oo..oco","oco.ocgo.oco","oco.ogco.oco","oco..oo..oco","occo....occo",".occcooccco.","..occcccco..","...oooooo..."],
+  };
+  document.querySelectorAll("canvas.pix").forEach(cv => {
+    const a = ART[cv.dataset.pix], x = cv.getContext("2d"); if (!a) return;
+    a.forEach((row, y) => [...row].forEach((ch, i) => { if (P[ch]) { x.fillStyle = P[ch]; x.fillRect(i, y, 1, 1); } }));
+  });
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .12 });
+  document.querySelectorAll(".rise").forEach(el => io.observe(el));
+})();
+</script>
+</body>
+</html>
