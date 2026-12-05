@@ -224,18 +224,19 @@
     <div id="userInfo" style="font-size:12.5px;color:#cbd5e1;"></div>
   </div>
 
-  <div class="layout">
+  <div id="authNotice" style="display:none;max-width:520px;margin:60px auto;padding:28px;border-radius:16px;background:rgba(15,23,42,0.9);border:1px solid rgba(255,255,255,0.16);text-align:center;">
+    <h2 style="margin:0 0 10px;color:#F2C14E;" id="authNoticeTitle">Yêu Cầu Đăng Nhập</h2>
+    <p style="font-size:13.5px;color:#cbd5e1;margin:0 0 18px;" id="authNoticeText">Mỗi tài khoản chỉ được xem bảng giá và tính hóa đơn cho đúng phòng của mình. Vui lòng đăng nhập trước.</p>
+    <a href="/quan-ly-phong-tro.html" class="btn-lbl btn-primary" style="text-decoration:none;">Đi tới trang Đăng Nhập</a>
+  </div>
+
+  <div class="layout" id="mainLayout" style="display:none;">
     <!-- BẢNG CHỤP ẢNH CÔNG TƠ & NHẬP CHỈ SỐ -->
     <div class="panel">
       <h2>1. Chọn Phòng & Chụp Ảnh Công Tơ</h2>
       <div class="field">
-        <label>Chọn phòng trọ (10B ngách 8/138 Lê Quang Đạo)</label>
-        <select id="selRoom" onchange="onRoomChange()">
-          <option value="301">Phòng 301 — Thùy Linh (1 người)</option>
-          <option value="401">Phòng 401 — Huế (2 người)</option>
-          <option value="302">Phòng 302 — Cường (2 người)</option>
-          <option value="402">Phòng 402 — Phương (My Phương Trần)</option>
-        </select>
+        <label>Phòng được cấp quyền cho tài khoản của bạn</label>
+        <select id="selRoom" onchange="onRoomChange()"></select>
       </div>
 
       <div class="meter-drop">
@@ -330,50 +331,7 @@
   </div>
 
   <script>
-    const ROOM_PROFILES = {
-      "301": {
-        tenant: "Thùy Linh", rent: 2200000, elecRate: 4000, lastElec: 0,
-        fixed: [
-          { name: "Điện WC", sub: "Cố định", amt: 100000, ico: "💡", bg: "#0ea5e9" },
-          { name: "Nước", sub: "75.000đ × 1 người (uống + sinh hoạt)", amt: 75000, ico: "💧", bg: "#eab308" },
-          { name: "Rác", sub: "Cố định", amt: 100000, ico: "♻️", bg: "#a855f7" },
-          { name: "Bếp", sub: "Bếp chung", amt: 100000, ico: "🍳", bg: "#ef4444" },
-          { name: "Sinh hoạt chung", sub: "Máy giặt + dọn hành lang cuối tuần", amt: 200000, ico: "🧺", bg: "#22c55e" },
-          { name: "Mạng WiFi", sub: "Cố định", amt: 70000, ico: "📶", bg: "#6366f1" }
-        ]
-      },
-      "401": {
-        tenant: "Huế", rent: 2100000, elecRate: 4000, lastElec: 273,
-        fixed: [
-          { name: "Điện WC", sub: "Cố định", amt: 100000, ico: "💡", bg: "#0ea5e9" },
-          { name: "Nước", sub: "75.000đ × 2 người", amt: 150000, ico: "💧", bg: "#eab308" },
-          { name: "Rác", sub: "Cố định", amt: 100000, ico: "♻️", bg: "#a855f7" },
-          { name: "Bếp", sub: "Cố định", amt: 100000, ico: "🍳", bg: "#ef4444" },
-          { name: "Sinh hoạt chung", sub: "Cố định", amt: 200000, ico: "🧺", bg: "#22c55e" }
-        ]
-      },
-      "302": {
-        tenant: "Cường", rent: 2100000, elecRate: 4000, lastElec: 2584,
-        fixed: [
-          { name: "Bếp & Sinh hoạt chung", sub: "Cố định", amt: 300000, ico: "🧺", bg: "#22c55e" },
-          { name: "Điện WC", sub: "Cố định", amt: 100000, ico: "💡", bg: "#0ea5e9" },
-          { name: "Rác", sub: "50k + 20k tăng giá", amt: 70000, ico: "♻️", bg: "#a855f7" },
-          { name: "Dọn vệ sinh", sub: "Cố định", amt: 200000, ico: "🧹", bg: "#ef4444" }
-        ]
-      },
-      "402": {
-        tenant: "Phương (My Phương Trần)", rent: 2200000, elecRate: 4000, lastElec: 2920,
-        fixed: [
-          { name: "Nước", sub: "Cố định", amt: 70000, ico: "💧", bg: "#eab308" },
-          { name: "Điện WC", sub: "Cố định", amt: 70000, ico: "💡", bg: "#0ea5e9" },
-          { name: "Mạng WiFi", sub: "Cố định", amt: 20000, ico: "📶", bg: "#6366f1" },
-          { name: "Bếp tầng 1", sub: "Cố định", amt: 10000, ico: "🍳", bg: "#ef4444" },
-          { name: "Rác", sub: "Cố định", amt: 50000, ico: "♻️", bg: "#a855f7" },
-          { name: "Dọn WC", sub: "Cố định", amt: 200000, ico: "🧹", bg: "#22c55e" }
-        ]
-      }
-    };
-
+    let ROOM_PROFILES = {};
     let token = localStorage.getItem('bravinall_pt_token') || '';
     let currentUser = JSON.parse(localStorage.getItem('bravinall_pt_user') || 'null');
     let meterDataUrl = null;
@@ -386,6 +344,43 @@
 
     function fmtVnd(n) {
       return Number(n || 0).toLocaleString('vi-VN');
+    }
+
+    async function initAllowedRooms() {
+      if (!token || !currentUser) {
+        document.getElementById('authNotice').style.display = 'block';
+        return;
+      }
+      try {
+        const res = await fetch('/api/phong-gia', { headers: { Authorization: 'Bearer ' + token } });
+        if (res.status === 401) {
+          document.getElementById('authNotice').style.display = 'block';
+          return;
+        }
+        const out = await res.json();
+        const rooms = out.rooms || [];
+        if (!rooms.length) {
+          document.getElementById('authNoticeTitle').textContent = 'Chưa Được Gán Số Phòng';
+          document.getElementById('authNoticeText').textContent = `Tài khoản ${currentUser.email} chưa được Chủ nhà gán vào số phòng nào. Vui lòng báo Chủ nhà (Phạm Việt Hà - 0971114291) thêm email của bạn vào phòng trong mục Quản Lý Phòng Trọ.`;
+          document.getElementById('authNotice').style.display = 'block';
+          return;
+        }
+        ROOM_PROFILES = {};
+        const sel = document.getElementById('selRoom');
+        sel.innerHTML = '';
+        rooms.forEach(r => {
+          ROOM_PROFILES[r.so_phong] = r;
+          const opt = document.createElement('option');
+          opt.value = r.so_phong;
+          opt.textContent = `Phòng ${r.so_phong} — ${r.tenant}`;
+          sel.appendChild(opt);
+        });
+        document.getElementById('mainLayout').style.display = 'grid';
+        onRoomChange();
+        loadHistory();
+      } catch {
+        document.getElementById('authNotice').style.display = 'block';
+      }
     }
 
     function onRoomChange() {
@@ -556,8 +551,7 @@
       }).join('');
     }
 
-    onRoomChange();
-    loadHistory();
+    initAllowedRooms();
   </script>
 </body>
 </html>

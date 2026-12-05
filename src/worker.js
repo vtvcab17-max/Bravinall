@@ -42,6 +42,7 @@ export default {
     if (url.pathname === "/api/hop-dong") return xuLyHopDong(request, env, url);
     if (url.pathname === "/api/doc-cong-to") return docAnhCongTo(request, env);
     if (url.pathname === "/api/hoa-don") return xuLyHoaDon(request, env, url);
+    if (url.pathname === "/api/phong-gia") return layGiaPhongTheoTaiKhoan(request, env);
     return env.ASSETS.fetch(request);
   },
 };
@@ -532,6 +533,116 @@ async function xuLyHoaDon(request, env, url) {
   }
 
   return Response.json({ ok: false, loiNhan: "Phương thức không hỗ trợ." }, { status: 405 });
+}
+
+const DEFAULT_ROOM_PROFILES = {
+  "301": {
+    so_phong: "301", tenant: "Thùy Linh", rent: 2200000, elecRate: 4000, lastElec: 0,
+    fixed: [
+      { name: "Điện WC", sub: "Cố định", amt: 100000, ico: "💡", bg: "#0ea5e9" },
+      { name: "Nước", sub: "75.000đ × 1 người (uống + sinh hoạt)", amt: 75000, ico: "💧", bg: "#eab308" },
+      { name: "Rác", sub: "Cố định", amt: 100000, ico: "♻️", bg: "#a855f7" },
+      { name: "Bếp", sub: "Bếp chung", amt: 100000, ico: "🍳", bg: "#ef4444" },
+      { name: "Sinh hoạt chung", sub: "Máy giặt + dọn hành lang cuối tuần", amt: 200000, ico: "🧺", bg: "#22c55e" },
+      { name: "Mạng WiFi", sub: "Cố định", amt: 70000, ico: "📶", bg: "#6366f1" }
+    ]
+  },
+  "401": {
+    so_phong: "401", tenant: "Huế", rent: 2100000, elecRate: 4000, lastElec: 273,
+    fixed: [
+      { name: "Điện WC", sub: "Cố định", amt: 100000, ico: "💡", bg: "#0ea5e9" },
+      { name: "Nước", sub: "75.000đ × 2 người", amt: 150000, ico: "💧", bg: "#eab308" },
+      { name: "Rác", sub: "Cố định", amt: 100000, ico: "♻️", bg: "#a855f7" },
+      { name: "Bếp", sub: "Cố định", amt: 100000, ico: "🍳", bg: "#ef4444" },
+      { name: "Sinh hoạt chung", sub: "Cố định", amt: 200000, ico: "🧺", bg: "#22c55e" }
+    ]
+  },
+  "302": {
+    so_phong: "302", tenant: "Cường", rent: 2100000, elecRate: 4000, lastElec: 2584,
+    fixed: [
+      { name: "Bếp & Sinh hoạt chung", sub: "Cố định", amt: 300000, ico: "🧺", bg: "#22c55e" },
+      { name: "Điện WC", sub: "Cố định", amt: 100000, ico: "💡", bg: "#0ea5e9" },
+      { name: "Rác", sub: "50k + 20k tăng giá", amt: 70000, ico: "♻️", bg: "#a855f7" },
+      { name: "Dọn vệ sinh", sub: "Cố định", amt: 200000, ico: "🧹", bg: "#ef4444" }
+    ]
+  },
+  "402": {
+    so_phong: "402", tenant: "Phương (My Phương Trần)", rent: 2200000, elecRate: 4000, lastElec: 2920,
+    fixed: [
+      { name: "Nước", sub: "Cố định", amt: 70000, ico: "💧", bg: "#eab308" },
+      { name: "Điện WC", sub: "Cố định", amt: 70000, ico: "💡", bg: "#0ea5e9" },
+      { name: "Mạng WiFi", sub: "Cố định", amt: 20000, ico: "📶", bg: "#6366f1" },
+      { name: "Bếp tầng 1", sub: "Cố định", amt: 10000, ico: "🍳", bg: "#ef4444" },
+      { name: "Rác", sub: "Cố định", amt: 50000, ico: "♻️", bg: "#a855f7" },
+      { name: "Dọn WC", sub: "Cố định", amt: 200000, ico: "🧹", bg: "#22c55e" }
+    ]
+  }
+};
+
+function parseVndNum(val) {
+  const digits = String(val || "").replace(/[^\d]/g, "");
+  return digits ? parseInt(digits, 10) : 0;
+}
+
+async function layGiaPhongTheoTaiKhoan(request, env) {
+  if (!env.DANH_SACH_CHO) return Response.json({ ok: false, loiNhan: "D1 chưa được bật." }, { status: 503 });
+  const user = await xacThucUser(request, env);
+  if (!user) return Response.json({ ok: false, loiNhan: "Bắt buộc đăng nhập để xem bảng giá phòng của bạn." }, { status: 401 });
+  await baoDamBangPhongTro(env);
+  const isAdmin = Boolean(user.is_admin || laAdmin(user.email));
+
+  // Lấy chỉ số điện mới nhất từ bảng hóa đơn cho từng phòng
+  const { results: latestBills } = await env.DANH_SACH_CHO.prepare(
+    "SELECT so_phong, MAX(chi_so_moi) AS max_elec FROM hoa_don_phong_tro GROUP BY so_phong"
+  ).all();
+  const latestMap = {};
+  (latestBills || []).forEach(b => { latestMap[String(b.so_phong)] = Number(b.max_elec || 0); });
+
+  const { results: dbRooms } = isAdmin
+    ? await env.DANH_SACH_CHO.prepare("SELECT * FROM phong_tro ORDER BY so_phong ASC").all()
+    : await env.DANH_SACH_CHO.prepare("SELECT * FROM phong_tro WHERE LOWER(tenant_email) = ? ORDER BY so_phong ASC").bind(user.email).all();
+
+  const { results: dbContracts } = isAdmin
+    ? { results: [] }
+    : await env.DANH_SACH_CHO.prepare("SELECT so_phong FROM hop_dong_thue_nha WHERE LOWER(tenant_email) = ?").bind(user.email).all();
+
+  const allowedCodes = new Set();
+  if (isAdmin) {
+    Object.keys(DEFAULT_ROOM_PROFILES).forEach(k => allowedCodes.add(k));
+  }
+  (dbRooms || []).forEach(r => { if (r.so_phong) allowedCodes.add(String(r.so_phong).trim()); });
+  (dbContracts || []).forEach(c => { if (c.so_phong) allowedCodes.add(String(c.so_phong).trim()); });
+
+  const rooms = [];
+  for (const code of allowedCodes) {
+    const base = DEFAULT_ROOM_PROFILES[code];
+    const dbR = (dbRooms || []).find(r => String(r.so_phong).trim() === code);
+    if (base) {
+      rooms.push({
+        ...base,
+        rent: dbR && parseVndNum(dbR.gia_thue) > 0 ? parseVndNum(dbR.gia_thue) : base.rent,
+        lastElec: Math.max(base.lastElec, latestMap[code] || 0)
+      });
+    } else if (dbR) {
+      rooms.push({
+        so_phong: code,
+        tenant: dbR.tenant_email || "Khách thuê",
+        rent: parseVndNum(dbR.gia_thue),
+        elecRate: 4000,
+        lastElec: latestMap[code] || 0,
+        fixed: [
+          { name: "Điện WC", sub: "Cố định", amt: 100000, ico: "💡", bg: "#0ea5e9" },
+          { name: "Nước", sub: "75.000đ / người", amt: 75000, ico: "💧", bg: "#eab308" },
+          { name: "Rác", sub: "Cố định", amt: 100000, ico: "♻️", bg: "#a855f7" },
+          { name: "Bếp", sub: "Bếp chung", amt: 100000, ico: "🍳", bg: "#ef4444" },
+          { name: "Sinh hoạt chung", sub: "Máy giặt + dọn cuối tuần", amt: 200000, ico: "🧺", bg: "#22c55e" },
+          { name: "Mạng WiFi", sub: "Cố định", amt: 70000, ico: "📶", bg: "#6366f1" }
+        ]
+      });
+    }
+  }
+
+  return Response.json({ ok: true, is_admin: isAdmin, rooms });
 }
 
 async function dangKy(request, env) {
