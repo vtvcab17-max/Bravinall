@@ -388,11 +388,15 @@
       <span id="topUserBadge" style="font-size:12px;color:#cbd5e1;"></span>
     </div>
     <div class="actions">
-      <button class="btn-iris" onclick="saveOnline()">Lưu Online & Lấy Link Gửi Khách</button>
-      <button class="btn-accent" onclick="sealContract()">Hoàn Tất & Đóng Dấu SHA-256</button>
+      <button class="btn-iris" id="btnCompleteStep" onclick="completeMySection()">1. Hoàn Tất Phần Của Tôi</button>
+      <button class="btn-accent" id="btnSignStep" onclick="signMySection()" style="display:none;">2. Ký Xác Nhận Hợp Đồng</button>
       <button class="btn-light" onclick="window.print()">In / Xuất PDF (A4)</button>
       <button class="btn-light" onclick="downloadSignedHtml()">Tải HTML</button>
     </div>
+  </div>
+  <div id="workflowBar" style="background:#1e293b;color:#f8fafc;padding:8px 24px;font-size:12.5px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;">
+    <div id="wfStepsText">Trạng thái: <strong>Chủ nhà: Chưa hoàn tất</strong> • <strong>Khách thuê: Chưa hoàn tất</strong> → Đợi cả 2 bên Hoàn tất để mở nút Ký.</div>
+    <div id="wfLockBadge" style="font-weight:700;color:#F2C14E;"></div>
   </div>
   <div id="onlineBanner" style="display:none;background:#ecfdf5;border-bottom:1.5px solid #059669;padding:10px 24px;font-size:13px;color:#065f46;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
     <div>
@@ -876,6 +880,7 @@
     let urlPhongNum = new URLSearchParams(window.location.search).get('phong') || '';
     if (urlPhongNum) document.getElementById('in_so_phong').value = urlPhongNum;
     let isLocked = false;
+    let workflowState = { readyA: false, readyB: false, signedA: false, signedB: false };
     let authToken = localStorage.getItem('bravinall_pt_token') || '';
     let authUser = JSON.parse(localStorage.getItem('bravinall_pt_user') || 'null');
     let gateMode = 'login';
@@ -965,7 +970,10 @@
       document.getElementById('authGate').style.display = loggedIn ? 'none' : 'flex';
       const isAdm = isCurrentUserAdmin();
       document.getElementById('topUserBadge').textContent = loggedIn ? `| ${authUser.ho_ten} (${isAdm ? 'ADMIN' : 'KHÁCH THUÊ'})` : '';
-      if (loggedIn) applyRolePermissions();
+      if (loggedIn) {
+        applyRolePermissions();
+        updateWorkflowUI();
+      }
       return loggedIn;
     }
 
@@ -988,12 +996,21 @@
         assets,
         cccdImages,
         sigA: { drawn: sigState.A.drawn, time: sigState.A.time, img: sigImgA },
-        sigB: { drawn: sigState.B.drawn, time: sigState.B.time, img: sigImgB }
+        sigB: { drawn: sigState.B.drawn, time: sigState.B.time, img: sigImgB },
+        workflow: workflowState
       };
     }
 
     function applyPayload(data) {
       if (!data) return;
+      if (data.workflow) {
+        workflowState = {
+          readyA: Boolean(data.workflow.readyA),
+          readyB: Boolean(data.workflow.readyB),
+          signedA: Boolean(data.workflow.signedA),
+          signedB: Boolean(data.workflow.signedB)
+        };
+      }
       if (data.fields) {
         fieldKeys.forEach(k => {
           const el = document.getElementById('in_' + k);
@@ -1025,6 +1042,115 @@
         }
       });
       render();
+      updateWorkflowUI();
+    }
+
+    function updateWorkflowUI() {
+      const isAdm = isCurrentUserAdmin();
+      const bothReady = Boolean(workflowState.readyA && workflowState.readyB);
+      const bothSigned = Boolean(workflowState.signedA && workflowState.signedB);
+      const myReady = isAdm ? workflowState.readyA : workflowState.readyB;
+      const mySigned = isAdm ? workflowState.signedA : workflowState.signedB;
+
+      const btnComplete = document.getElementById('btnCompleteStep');
+      const btnSign = document.getElementById('btnSignStep');
+      const wfText = document.getElementById('wfStepsText');
+      const wfBadge = document.getElementById('wfLockBadge');
+
+      const sA = workflowState.readyA ? 'Đã hoàn tất ✅' : 'Chưa hoàn tất ⏳';
+      const sB = workflowState.readyB ? 'Đã hoàn tất ✅' : 'Chưa hoàn tất ⏳';
+      const kA = workflowState.signedA ? 'Đã ký ✍️' : 'Chưa ký';
+      const kB = workflowState.signedB ? 'Đã ký ✍️' : 'Chưa ký';
+
+      if (bothSigned || isLocked) {
+        wfText.innerHTML = `Bước 1: Chủ nhà (${sA}) • Khách thuê (${sB}) &nbsp;|&nbsp; Bước 2: Chủ nhà (${kA}) • Khách thuê (${kB})`;
+        wfBadge.textContent = '🔒 ĐÃ KÝ ĐỦ 2 BÊN — KHÓA VĨNH VIỄN';
+        btnComplete.style.display = 'none';
+        btnSign.style.display = 'none';
+        lockEditing();
+      } else if (bothReady) {
+        wfText.innerHTML = `Cả 2 bên đã hoàn tất thông tin! &nbsp;|&nbsp; Trạng thái Ký: Chủ nhà (${kA}) • Khách thuê (${kB})`;
+        wfBadge.textContent = '✍️ MỜI 2 BÊN KÝ XÁC NHẬN';
+        btnComplete.style.display = 'none';
+        btnSign.style.display = mySigned ? 'none' : 'inline-block';
+        btnSign.textContent = isAdm ? '2. Ký Xác Nhận (Chủ Nhà)' : '2. Ký Xác Nhận (Khách Thuê)';
+      } else {
+        wfText.innerHTML = `Bước 1 (Điền thông tin): Chủ nhà (${sA}) • Khách thuê (${sB}) → Đợi cả 2 bên Hoàn tất để mở nút Ký.`;
+        wfBadge.textContent = myReady ? '⏳ Đang chờ bên kia Hoàn tất' : '📝 Đang nhập thông tin';
+        btnComplete.style.display = 'inline-block';
+        btnComplete.textContent = isAdm
+          ? (workflowState.readyA ? 'Cập Nhật & Lấy Link Gửi Khách' : '1. Hoàn Tất Phần Chủ Nhà & Lấy Link')
+          : (workflowState.readyB ? 'Cập Nhật Phần Khách Thuê' : '1. Hoàn Tất Phần Khách Thuê');
+        btnSign.style.display = 'none';
+      }
+    }
+
+    async function completeMySection() {
+      if (!checkAuthGate() || isLocked) return;
+      const isAdm = isCurrentUserAdmin();
+      if (!isAdm) {
+        const missing = [];
+        if (!document.getElementById('in_b_ten').value.trim()) missing.push('Họ tên Khách Thuê');
+        if (!document.getElementById('in_b_cccd').value.trim()) missing.push('Số CCCD Khách Thuê');
+        if (!cccdImages.front) missing.push('Ảnh CCCD mặt trước');
+        if (!cccdImages.back) missing.push('Ảnh CCCD mặt sau');
+        if (missing.length > 0) {
+          alert('Khách thuê vui lòng điền đủ phần của mình trước khi bấm Hoàn Tất:\n- ' + missing.join('\n- '));
+          return;
+        }
+        workflowState.readyB = true;
+      } else {
+        workflowState.readyA = true;
+      }
+      const ok = await saveOnline(null, true);
+      if (ok) {
+        updateWorkflowUI();
+        if (workflowState.readyA && workflowState.readyB) {
+          alert('Cả 2 bên đã Hoàn Tất thông tin! Nút "2. Ký Xác Nhận Hợp Đồng" đã mở — bạn hãy vẽ chữ ký vào khung rồi bấm Ký Xác Nhận.');
+        } else if (isAdm) {
+          alert('Đã hoàn tất phần Chủ Nhà! Hãy copy link trên thanh màu xanh gửi cho Khách Thuê điền phần của họ.');
+        } else {
+          alert('Đã hoàn tất phần Khách Thuê! Đang chờ Chủ Nhà hoàn tất phần của mình để mở nút Ký.');
+        }
+      }
+    }
+
+    async function signMySection() {
+      if (!checkAuthGate() || isLocked) return;
+      if (!(workflowState.readyA && workflowState.readyB)) {
+        alert('Cần cả Chủ Nhà và Khách Thuê đều bấm Hoàn Tất thông tin trước khi ký.');
+        return;
+      }
+      const isAdm = isCurrentUserAdmin();
+      if (isAdm) {
+        if (!sigState.A.drawn) return alert('Chủ nhà vui lòng vẽ chữ ký vào ô "Chủ Nhà ký điện tử" trước khi bấm Ký Xác Nhận!');
+        workflowState.signedA = true;
+      } else {
+        if (!sigState.B.drawn) return alert('Khách thuê vui lòng vẽ chữ ký vào ô "Khách Thuê ký điện tử" trước khi bấm Ký Xác Nhận!');
+        workflowState.signedB = true;
+      }
+
+      let hashHex = null;
+      if (workflowState.signedA && workflowState.signedB) {
+        const payload = document.getElementById('contractPaper').innerText + '|' + (cccdImages.front || '').slice(0, 120) + '|' + (cccdImages.back || '').slice(0, 120);
+        const msgUint8 = new TextEncoder().encode(payload);
+        const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
+        hashHex = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+        const now = new Date().toLocaleString('vi-VN');
+        document.getElementById('ecertBox').classList.remove('warn');
+        document.getElementById('sealStatus').textContent = `Cả 2 bên đã ký điện tử & khóa vĩnh viễn lúc ${now}.`;
+        document.getElementById('sealHash').textContent = `SHA-256: ${hashHex}`;
+      }
+
+      const ok = await saveOnline(hashHex, true);
+      if (ok) {
+        updateWorkflowUI();
+        if (workflowState.signedA && workflowState.signedB) {
+          alert('CHÚC MỪNG! Cả 2 bên đều đã Ký Xác Nhận. Hợp đồng đã được đóng dấu SHA-256 và KHÓA VĨNH VIỄN (không thể chỉnh sửa).');
+        } else {
+          alert('Bạn đã Ký Xác Nhận thành công! Đang chờ bên còn lại ký để khóa vĩnh viễn hợp đồng.');
+        }
+      }
     }
 
     function showShareBanner(id, status, sha256) {
@@ -1051,9 +1177,11 @@
 
     function lockEditing() {
       isLocked = true;
-      document.querySelectorAll('.editor-panel input, .editor-panel button').forEach(el => {
+      document.querySelectorAll('.editor-panel input, .editor-panel button, .editor-panel select, .editor-panel textarea').forEach(el => {
         if (!el.classList.contains('role-tab')) el.disabled = true;
       });
+      document.getElementById('sigA').style.pointerEvents = 'none';
+      document.getElementById('sigB').style.pointerEvents = 'none';
     }
 
     function copyShareLink() {
@@ -1061,7 +1189,7 @@
       navigator.clipboard.writeText(url).then(() => alert('Đã copy link hợp đồng online:\n' + url));
     }
 
-    async function saveOnline(sha256 = null) {
+    async function saveOnline(sha256 = null, silent = false) {
       if (!checkAuthGate()) return false;
       if (isLocked) { alert('Hợp đồng đã niêm phong, không thể sửa.'); return false; }
       try {
@@ -1072,7 +1200,7 @@
             id: currentContractId || undefined,
             phong_id: currentPhongId || undefined,
             so_phong: document.getElementById('in_so_phong').value.trim(),
-            trang_thai: sha256 ? 'da_niemphong' : 'cho_khach_ky',
+            trang_thai: sha256 ? 'da_niemphong' : ((workflowState.readyA && workflowState.readyB) ? 'cho_2_ben_ky' : 'cho_khach_ky'),
             sha256,
             data: collectPayload()
           })
@@ -1092,7 +1220,7 @@
           return false;
         }
         showShareBanner(out.id, out.trang_thai, out.sha256);
-        if (!sha256) alert(`Đã lưu hợp đồng online (Mã: ${out.id}).\nBạn hãy copy link trên thanh màu xanh để gửi cho Khách Thuê!`);
+        if (!sha256 && !silent) alert(`Đã lưu hợp đồng online (Mã: ${out.id}).\nBạn hãy copy link trên thanh màu xanh để gửi cho Khách Thuê!`);
         return true;
       } catch (e) {
         alert('Không kết nối được máy chủ Bravinall để lưu online (hãy chắc chắn trang đang chạy trên Cloudflare Worker đã bật D1).');

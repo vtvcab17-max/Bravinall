@@ -366,7 +366,7 @@ async function xuLyHopDong(request, env, url) {
 
     let mergedData = body.data || {};
     if (existing && !isAdmin) {
-      // Bảo vệ 2 lớp: Khách thuê chỉ được cập nhật phần Bên B, CCCD và chữ ký Bên B; không được sửa phần Chủ nhà.
+      // Bảo vệ 2 lớp: Khách thuê chỉ được cập nhật phần Bên B, CCCD, trạng thái readyB/signedB và chữ ký Bên B; không được sửa phần Chủ nhà.
       const prev = JSON.parse(existing.data_json || "{}");
       const tenantOnlyFields = ["b_ten", "b_cccd", "b_ngaycap", "b_noicap", "b_sdt", "b_email", "b_diachi", "muc_dich"];
       const safeFields = { ...(prev.fields || {}) };
@@ -378,17 +378,25 @@ async function xuLyHopDong(request, env, url) {
         assets: prev.assets || [],
         cccdImages: mergedData.cccdImages || prev.cccdImages || { front: null, back: null },
         sigA: prev.sigA || { drawn: false, time: "", img: null },
-        sigB: mergedData.sigB || prev.sigB || { drawn: false, time: "", img: null }
+        sigB: mergedData.sigB || prev.sigB || { drawn: false, time: "", img: null },
+        workflow: {
+          readyA: Boolean(prev.workflow?.readyA),
+          readyB: Boolean(mergedData.workflow?.readyB ?? prev.workflow?.readyB),
+          signedA: Boolean(prev.workflow?.signedA),
+          signedB: Boolean(mergedData.workflow?.signedB ?? prev.workflow?.signedB)
+        }
       };
     }
 
+    const wf = mergedData.workflow || {};
+    const bothSigned = Boolean(wf.signedA && wf.signedB);
     const soPhong = isAdmin ? (body.so_phong || mergedData?.fields?.so_phong || "").trim() : (existing?.so_phong || mergedData?.fields?.so_phong || "");
     const tenantEmail = isAdmin
       ? (body.tenant_email || mergedData?.fields?.b_email || "").trim().toLowerCase()
       : user.email;
-    const trangThai = body.sha256 ? "da_niemphong" : (body.trang_thai || "cho_khach_ky");
+    const trangThai = (bothSigned || body.sha256) ? "da_niemphong" : (wf.readyA && wf.readyB ? "cho_2_ben_ky" : "cho_khach_ky");
     const dataJson = JSON.stringify(mergedData);
-    const sha256 = body.sha256 || null;
+    const sha256 = body.sha256 || (bothSigned ? (await bam(dataJson)).toUpperCase() : null);
 
     if (existing) {
       await env.DANH_SACH_CHO.prepare(
