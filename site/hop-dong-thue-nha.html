@@ -24,13 +24,15 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: "Segoe UI", Roboto, Arial, sans-serif;
-      background: var(--bg-light);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 12% 10%, #1a1f3c 0%, #0c0e14 50%, #1d122b 100%);
       color: var(--text);
       line-height: 1.5;
+      min-height: 100vh;
     }
     .topbar {
-      background: var(--bg);
+      background: rgba(12, 14, 20, 0.85);
+      backdrop-filter: blur(18px);
       color: #fff;
       padding: 12px 24px;
       display: flex;
@@ -41,25 +43,31 @@
       position: sticky;
       top: 0;
       z-index: 50;
-      border-bottom: 2px solid var(--primary);
-      box-shadow: 0 2px 12px rgba(0,0,0,0.22);
+      border-bottom: 1px solid rgba(255,255,255,0.12);
     }
     .brand-left {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 8px;
       flex-wrap: wrap;
     }
     .brand-back {
-      color: var(--gold);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #cbd5e1;
       text-decoration: none;
       font-size: 13px;
-      font-weight: 700;
-      padding: 5px 10px;
-      border: 1px solid rgba(242,193,78,0.4);
-      border-radius: 6px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      transition: all 0.2s ease;
     }
-    .brand-back:hover { background: rgba(242,193,78,0.12); }
+    .brand-back svg { width: 15px; height: 15px; }
+    .brand-back:hover { background: rgba(255,255,255,0.08); color: #fff; }
+    .brand-back.is-home { color: var(--gold); border-color: rgba(242,193,78,0.3); background: rgba(242,193,78,0.06); }
+    .brand-back.is-active { background: linear-gradient(135deg, #7B6CF6, #5b4ce0); color: #fff; box-shadow: 0 4px 16px rgba(123,108,246,0.4); }
     .topbar h1 { margin: 0; font-size: 16px; font-weight: 700; }
     .topbar .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
@@ -382,11 +390,23 @@
 <body>
   <div class="topbar">
     <div class="brand-left">
-      <a class="brand-back" href="/">← Bravinall</a>
-      <a class="brand-back" style="color:#fff;border-color:rgba(255,255,255,0.28);" href="/quan-ly-phong-tro.html">Phòng</a>
-      <a class="brand-back" style="background:var(--primary);color:#fff;border-color:var(--primary);" href="/hop-dong-thue-nha.html">Hợp đồng</a>
-      <a class="brand-back" style="color:#fff;border-color:rgba(255,255,255,0.28);" href="/tinh-hoa-don.html">Tính tiền</a>
-      <span id="topUserBadge" style="font-size:12px;color:#cbd5e1;"></span>
+      <a class="brand-back is-home" href="/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        Bravinall
+      </a>
+      <a class="brand-back" href="/quan-ly-phong-tro.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M9.5 20v-6h5v6"/></svg>
+        Phòng
+      </a>
+      <a class="brand-back is-active" href="/hop-dong-thue-nha.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8M8 17h5"/></svg>
+        Hợp đồng
+      </a>
+      <a class="brand-back" href="/tinh-hoa-don.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        Tính tiền
+      </a>
+      <span id="topUserBadge" style="font-size:12px;color:#94a3b8;margin-left:4px;"></span>
     </div>
     <div class="actions">
       <button class="btn-iris" id="btnCompleteStep" onclick="completeMySection()">1. Hoàn Tất Phần Của Tôi</button>
@@ -730,11 +750,11 @@
           <div class="field"><label>Địa chỉ thường trú (trên CCCD) *</label><input value="${p.diachi || ''}" oninput="coTenants[${idx}].diachi=this.value;renderCoTenantsDoc();" placeholder="Nhập địa chỉ thường trú" /></div>
           <div class="grid-2" style="margin-top:6px;">
             <label class="btn-light btn-sm" style="cursor:pointer;text-align:center;">
-              ${p.cccdFront ? '✅ Đã có CCCD trước' : '📸 Chụp CCCD trước'}
+              ${p.cccdFront ? 'Đã có CCCD trước' : 'Chụp CCCD trước'}
               <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleCoTenantCccd(event,${idx},'cccdFront')" />
             </label>
             <label class="btn-light btn-sm" style="cursor:pointer;text-align:center;">
-              ${p.cccdBack ? '✅ Đã có CCCD sau' : '📸 Chụp CCCD sau'}
+              ${p.cccdBack ? 'Đã có CCCD sau' : 'Chụp CCCD sau'}
               <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleCoTenantCccd(event,${idx},'cccdBack')" />
             </label>
           </div>
@@ -1164,26 +1184,26 @@
       const wfText = document.getElementById('wfStepsText');
       const wfBadge = document.getElementById('wfLockBadge');
 
-      const sA = workflowState.readyA ? 'Đã hoàn tất ✅' : 'Chưa hoàn tất ⏳';
-      const sB = workflowState.readyB ? 'Đã hoàn tất ✅' : 'Chưa hoàn tất ⏳';
-      const kA = workflowState.signedA ? 'Đã ký ✍️' : 'Chưa ký';
-      const kB = workflowState.signedB ? 'Đã ký ✍️' : 'Chưa ký';
+      const sA = workflowState.readyA ? 'Đã hoàn tất' : 'Chưa xong';
+      const sB = workflowState.readyB ? 'Đã hoàn tất' : 'Chưa xong';
+      const kA = workflowState.signedA ? 'Đã ký' : 'Chưa ký';
+      const kB = workflowState.signedB ? 'Đã ký' : 'Chưa ký';
 
       if (bothSigned || isLocked) {
-        wfText.innerHTML = `Bước 1: Chủ nhà (${sA}) • Khách thuê (${sB}) &nbsp;|&nbsp; Bước 2: Chủ nhà (${kA}) • Khách thuê (${kB})`;
-        wfBadge.textContent = '🔒 ĐÃ KÝ ĐỦ 2 BÊN — KHÓA VĨNH VIỄN';
+        wfText.innerHTML = `Bước 1: Chủ nhà (${sA}) · Khách (${sB}) &nbsp;|&nbsp; Bước 2: Chủ nhà (${kA}) · Khách (${kB})`;
+        wfBadge.textContent = 'ĐÃ KÝ ĐỦ 2 BÊN — KHÓA VĨNH VIỄN';
         btnComplete.style.display = 'none';
         btnSign.style.display = 'none';
         lockEditing();
       } else if (bothReady) {
-        wfText.innerHTML = `Cả 2 bên đã hoàn tất thông tin! &nbsp;|&nbsp; Trạng thái Ký: Chủ nhà (${kA}) • Khách thuê (${kB})`;
-        wfBadge.textContent = '✍️ MỜI 2 BÊN KÝ XÁC NHẬN';
+        wfText.innerHTML = `Cả 2 bên đã hoàn tất · Ký xác nhận: Chủ nhà (${kA}) · Khách (${kB})`;
+        wfBadge.textContent = 'MỜI 2 BÊN KÝ XÁC NHẬN';
         btnComplete.style.display = 'none';
         btnSign.style.display = mySigned ? 'none' : 'inline-block';
         btnSign.textContent = isAdm ? '2. Ký Xác Nhận (Chủ Nhà)' : '2. Ký Xác Nhận (Khách Thuê)';
       } else {
-        wfText.innerHTML = `Bước 1 (Điền thông tin): Chủ nhà (${sA}) • Khách thuê (${sB}) → Đợi cả 2 bên Hoàn tất để mở nút Ký.`;
-        wfBadge.textContent = myReady ? '⏳ Đang chờ bên kia Hoàn tất' : '📝 Đang nhập thông tin';
+        wfText.innerHTML = `Bước 1 (Điền thông tin): Chủ nhà (${sA}) · Khách (${sB}) → Đủ 2 bên sẽ mở nút Ký.`;
+        wfBadge.textContent = myReady ? 'Đang chờ bên kia hoàn tất' : 'Đang nhập thông tin';
         btnComplete.style.display = 'inline-block';
         btnComplete.textContent = isAdm
           ? (workflowState.readyA ? 'Cập Nhật & Lấy Link Gửi Khách' : '1. Hoàn Tất Phần Chủ Nhà & Lấy Link')
