@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chụp Công Tơ & Tính Hóa Đơn Tự Động — Bravinall</title>
+  <style>
+    :root {
+      --bg: #0b0d14;
+      --primary: #7B6CF6;
+      --gold: #F2C14E;
+      --accent: #10b981;
+      --glass: rgba(255, 255, 255, 0.06);
+      --glass-border: rgba(255, 255, 255, 0.14);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Roboto, Arial, sans-serif;
+      background: radial-gradient(circle at 15% 15%, #1d2b64 0%, #0b0d14 45%, #2b1038 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+    }
+    .topbar {
+      background: rgba(19, 20, 23, 0.92);
+      backdrop-filter: blur(12px);
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 2px solid var(--primary);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+    .nav-links { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .nav-btn {
+      color: #e2e8f0;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 6px;
+    }
+    .nav-btn:hover { background: rgba(255,255,255,0.08); }
+    .nav-btn.active { background: var(--primary); color: #fff; }
+    .nav-brand { color: var(--gold); border: 1px solid rgba(242,193,78,0.4); }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 430px 1fr;
+      gap: 24px;
+      max-width: 1240px;
+      margin: 24px auto;
+      padding: 0 16px 40px;
+      align-items: start;
+    }
+    @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      padding: 20px;
+    }
+    .panel h2 { margin: 0 0 14px; font-size: 16px; color: var(--gold); }
+    .field { margin-bottom: 11px; }
+    .field label { display: block; font-size: 12px; color: #cbd5e1; margin-bottom: 4px; font-weight: 600; }
+    .field input, .field select {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.06);
+      color: #fff;
+      font-size: 13.5px;
+    }
+    .field select option { background: #0f172a; color: #fff; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    button, .btn-lbl {
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: 0.15s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: #6453e6; }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-accent:hover { background: #059669; }
+    .btn-ghost { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.2); }
+    .btn-ghost:hover { background: rgba(255,255,255,0.18); }
+
+    .meter-drop {
+      border: 1.5px dashed rgba(123, 108, 246, 0.7);
+      border-radius: 12px;
+      padding: 12px;
+      background: rgba(123, 108, 246, 0.08);
+      margin-bottom: 12px;
+      text-align: center;
+    }
+    .meter-preview {
+      width: 100%;
+      max-height: 190px;
+      object-fit: contain;
+      border-radius: 8px;
+      margin-top: 10px;
+      display: none;
+      background: #000;
+    }
+
+    /* Apple Liquid Glass Dark Invoice Card (mau-hoa-don.png) */
+    .invoice-card {
+      position: relative;
+      max-width: 560px;
+      margin: 0 auto;
+      padding: 26px;
+      border-radius: 26px;
+      background: radial-gradient(circle at 12% 10%, rgba(56, 189, 248, 0.25), transparent 40%),
+                  radial-gradient(circle at 90% 20%, rgba(168, 85, 247, 0.35), transparent 45%),
+                  radial-gradient(circle at 20% 80%, rgba(234, 179, 8, 0.18), transparent 45%),
+                  radial-gradient(circle at 85% 90%, rgba(236, 72, 153, 0.25), transparent 45%),
+                  #0d1018;
+      border: 1px solid rgba(255,255,255,0.15);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+    }
+    .glass-box {
+      background: rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 18px;
+      padding: 16px 18px;
+      margin-bottom: 14px;
+    }
+    .inv-head { display: flex; justify-content: space-between; align-items: center; }
+    .inv-brand { display: flex; align-items: center; gap: 12px; }
+    .inv-logo {
+      width: 40px; height: 40px; border-radius: 11px;
+      background: linear-gradient(135deg, #8b5cf6, #6366f1);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 18px; color: #fff;
+    }
+    .inv-tag {
+      font-size: 12px; font-weight: 700; color: #c4b5fd;
+      padding: 5px 11px; border-radius: 999px;
+      border: 1px solid rgba(196,181,253,0.35);
+      background: rgba(139,92,246,0.16);
+    }
+    .inv-total {
+      font-size: 38px;
+      font-weight: 800;
+      margin: 8px 0 4px;
+      background: linear-gradient(90deg, #7dd3fc, #c084fc, #f472b6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: -0.02em;
+    }
+    .stats-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+    .stat-pill {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 14px;
+      padding: 11px 12px;
+    }
+    .stat-pill .lbl { font-size: 11px; color: #94a3b8; }
+    .stat-pill .val { font-size: 17px; font-weight: 800; margin-top: 3px; color: #fff; }
+
+    .item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .item-row:last-child { border-bottom: none; }
+    .item-left { display: flex; align-items: center; gap: 12px; }
+    .item-ico {
+      width: 30px; height: 30px; border-radius: 9px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; font-weight: 700; color: #fff;
+    }
+    .item-name { font-size: 14px; font-weight: 600; }
+    .item-sub { font-size: 11.5px; color: #94a3b8; }
+    .item-amt { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    .history-wrap { max-width: 1240px; margin: 0 auto 50px; padding: 0 16px; }
+    .bill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin-top: 12px; }
+    .bill-item {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .bill-item img { width: 100%; max-height: 140px; object-fit: cover; border-radius: 8px; margin: 8px 0; border: 1px solid rgba(255,255,255,0.15); }
+    .badge-paid { background: #059669; color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+    .badge-unpaid { background: #d97706; color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+
+    @media print {
+      body { background: #0d1018; }
+      .topbar, .panel, .history-wrap { display: none !important; }
+      .layout { display: block; margin: 0; padding: 0; }
+      .invoice-card { box-shadow: none; margin: 0 auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="nav-links">
+      <a class="nav-btn nav-brand" href="/">← Bravinall</a>
+      <a class="nav-btn" href="/quan-ly-phong-tro.html">Quản Lý Phòng Trọ</a>
+      <a class="nav-btn" href="/hop-dong-thue-nha.html">Hợp Đồng Điện Tử</a>
+      <a class="nav-btn active" href="/tinh-hoa-don.html">Chụp Công Tơ & Tính Hóa Đơn</a>
+    </div>
+    <div id="userInfo" style="font-size:12.5px;color:#cbd5e1;"></div>
+  </div>
+
+  <div class="layout">
+    <!-- BẢNG CHỤP ẢNH CÔNG TƠ & NHẬP CHỈ SỐ -->
+    <div class="panel">
+      <h2>1. Chọn Phòng & Chụp Ảnh Công Tơ</h2>
+      <div class="field">
+        <label>Chọn phòng trọ (10B ngách 8/138 Lê Quang Đạo)</label>
+        <select id="selRoom" onchange="onRoomChange()">
+          <option value="301">Phòng 301 — Thùy Linh (1 người)</option>
+          <option value="401">Phòng 401 — Huế (2 người)</option>
+          <option value="302">Phòng 302 — Cường (2 người)</option>
+          <option value="402">Phòng 402 — Phương (My Phương Trần)</option>
+        </select>
+      </div>
+
+      <div class="meter-drop">
+        <div style="font-size:13px;font-weight:600;margin-bottom:8px;">📸 Chụp ảnh công tơ điện tháng này</div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+          <label class="btn-lbl btn-primary">
+            Chụp Ảnh / Chọn Từ Máy
+            <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="onMeterFile(event)" />
+          </label>
+          <button class="btn-accent" id="btnOcr" onclick="runAiOcr()" disabled>✨ AI Đọc Số Tự Động</button>
+        </div>
+        <div id="ocrStatus" style="font-size:11.5px;color:#cbd5e1;margin-top:6px;">Hỗ trợ tự bỏ số lẻ màu đỏ (công tơ cơ) và lưu ảnh đối chiếu online.</div>
+        <img id="meterPreview" class="meter-preview" alt="Ảnh công tơ điện" />
+      </div>
+
+      <div class="grid-2">
+        <div class="field"><label>Chỉ số điện CŨ (kWh)</label><input id="inOld" type="number" oninput="recalc()" /></div>
+        <div class="field"><label>Chỉ số điện MỚI (kWh)</label><input id="inNew" type="number" oninput="recalc()" /></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field"><label>Kỳ thu tiền</label><input id="inPeriod" value="Tháng 12/2026" oninput="recalc()" /></div>
+        <div class="field"><label>Hạn thanh toán</label><input id="inDue" value="10/12" oninput="recalc()" /></div>
+      </div>
+
+      <div class="field" style="display:flex;align-items:center;gap:8px;">
+        <input id="chkSkipRent" type="checkbox" style="width:auto;" onchange="recalc()" />
+        <label for="chkSkipRent" style="margin:0;cursor:pointer;">Tháng đầu đã trừ cọc (tiền nhà = 0đ, chỉ tính dịch vụ + điện)</label>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+        <button class="btn-accent" style="flex:1;" onclick="submitBillOnline()">Gửi & Lưu Hóa Đơn Online</button>
+        <button class="btn-ghost" onclick="window.print()">In / Lưu PDF</button>
+      </div>
+    </div>
+
+    <!-- HÓA ĐƠN APPLE LIQUID GLASS DARK MODE -->
+    <div class="invoice-card" id="invoiceCard">
+      <div class="glass-box inv-head">
+        <div class="inv-brand">
+          <div class="inv-logo">B</div>
+          <div>
+            <div style="font-weight:800;font-size:16px;">Bravin · Nhà trọ 10B Lê Quang Đạo</div>
+            <div style="font-size:11.5px;color:#94a3b8;">Hoá đơn dịch vụ hằng tháng</div>
+          </div>
+        </div>
+        <div class="inv-tag" id="outTag">#301-2612</div>
+      </div>
+
+      <div class="glass-box">
+        <div style="font-size:11px;letter-spacing:0.08em;color:#94a3b8;font-weight:700;">HOÁ ĐƠN TIỀN PHÒNG</div>
+        <div style="font-size:22px;font-weight:800;margin-top:2px;" id="outRoomTitle">Phòng 301 · Thùy Linh</div>
+        <div style="font-size:12px;color:#cbd5e1;margin-top:2px;" id="outPeriodText">Kỳ Tháng 12/2026</div>
+        <div class="inv-total" id="outTotal">0đ</div>
+        <div style="font-size:12px;color:#cbd5e1;font-style:italic;" id="outTotalWords"></div>
+      </div>
+
+      <div class="stats-3">
+        <div class="stat-pill">
+          <div class="lbl">🟠 Chỉ số điện</div>
+          <div class="val" id="outMeterRange">0 → 0</div>
+        </div>
+        <div class="stat-pill">
+          <div class="lbl">🟢 Tiêu thụ</div>
+          <div class="val" id="outKwh">0 kWh</div>
+        </div>
+        <div class="stat-pill">
+          <div class="lbl">🔴 Hạn thanh toán</div>
+          <div class="val" id="outDue">10/12</div>
+        </div>
+      </div>
+
+      <div class="glass-box" id="outItemsList"></div>
+
+      <div style="text-align:center;font-size:12px;color:#cbd5e1;margin-top:8px;">
+        Chủ nhà: <strong>Phạm Việt Hà</strong> · SĐT/Zalo: <strong>0971114291</strong> · Số 10B ngách 8/138 Lê Quang Đạo, Từ Liêm, Hà Nội
+      </div>
+    </div>
+  </div>
+
+  <!-- LỊCH SỬ HÓA ĐƠN & ĐỐI CHIẾU ẢNH CÔNG TƠ ONLINE -->
+  <div class="history-wrap">
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <h2 style="margin:0;">2. Lịch Sử Hóa Đơn & Ảnh Công Tơ Đã Lưu Online</h2>
+        <button class="btn-ghost" onclick="loadHistory()">Tải lại lịch sử</button>
+      </div>
+      <div class="bill-grid" id="billsGrid">
+        <p style="font-size:13px;color:#94a3b8;">Đăng nhập tại mục Quản Lý Phòng Trọ để xem & lưu lịch sử hóa đơn online.</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ROOM_PROFILES = {
+      "301": {
+        tenant: "Thùy Linh", rent: 2200000, elecRate: 4000, lastElec: 0,
+        fixed: [
+          { name: "Điện WC", sub: "Cố định", amt: 100000, ico: "💡", bg: "#0ea5e9" },
+          { name: "Nước", sub: "75.000đ × 1 người (uống + sinh hoạt)", amt: 75000, ico: "💧", bg: "#eab308" },
+          { name: "Rác", sub: "Cố định", amt: 100000, ico: "♻️", bg: "#a855f7" },
+          { name: "Bếp", sub: "Bếp chung", amt: 100000, ico: "🍳", bg: "#ef4444" },
+          { name: "Sinh hoạt chung", sub: "Máy giặt + dọn hành lang cuối tuần", amt: 200000, ico: "🧺", bg: "#22c55e" },
+          { name: "Mạng WiFi", sub: "Cố định", amt: 70000, ico: "📶", bg: "#6366f1" }
+        ]
+      },
+      "401": {
+        tenant: "Huế", rent: 2100000, elecRate: 4000, lastElec: 273,
+        fixed: [
+          { name: "Điện WC", sub: "Cố định", amt: 100000, ico: "💡", bg: "#0ea5e9" },
+          { name: "Nước", sub: "75.000đ × 2 người", amt: 150000, ico: "💧", bg: "#eab308" },
+          { name: "Rác", sub: "Cố định", amt: 100000, ico: "♻️", bg: "#a855f7" },
+          { name: "Bếp", sub: "Cố định", amt: 100000, ico: "🍳", bg: "#ef4444" },
+          { name: "Sinh hoạt chung", sub: "Cố định", amt: 200000, ico: "🧺", bg: "#22c55e" }
+        ]
+      },
+      "302": {
+        tenant: "Cường", rent: 2100000, elecRate: 4000, lastElec: 2584,
+        fixed: [
+          { name: "Bếp & Sinh hoạt chung", sub: "Cố định", amt: 300000, ico: "🧺", bg: "#22c55e" },
+          { name: "Điện WC", sub: "Cố định", amt: 100000, ico: "💡", bg: "#0ea5e9" },
+          { name: "Rác", sub: "50k + 20k tăng giá", amt: 70000, ico: "♻️", bg: "#a855f7" },
+          { name: "Dọn vệ sinh", sub: "Cố định", amt: 200000, ico: "🧹", bg: "#ef4444" }
+        ]
+      },
+      "402": {
+        tenant: "Phương (My Phương Trần)", rent: 2200000, elecRate: 4000, lastElec: 2920,
+        fixed: [
+          { name: "Nước", sub: "Cố định", amt: 70000, ico: "💧", bg: "#eab308" },
+          { name: "Điện WC", sub: "Cố định", amt: 70000, ico: "💡", bg: "#0ea5e9" },
+          { name: "Mạng WiFi", sub: "Cố định", amt: 20000, ico: "📶", bg: "#6366f1" },
+          { name: "Bếp tầng 1", sub: "Cố định", amt: 10000, ico: "🍳", bg: "#ef4444" },
+          { name: "Rác", sub: "Cố định", amt: 50000, ico: "♻️", bg: "#a855f7" },
+          { name: "Dọn WC", sub: "Cố định", amt: 200000, ico: "🧹", bg: "#22c55e" }
+        ]
+      }
+    };
+
+    let token = localStorage.getItem('bravinall_pt_token') || '';
+    let currentUser = JSON.parse(localStorage.getItem('bravinall_pt_user') || 'null');
+    let meterDataUrl = null;
+    let lastComputed = null;
+
+    if (currentUser) {
+      const isAdm = currentUser.is_admin || ['vtvcab17@gmail.com', 'admin'].includes((currentUser.email || '').toLowerCase());
+      document.getElementById('userInfo').textContent = `${currentUser.ho_ten} (${isAdm ? 'ADMIN' : 'KHÁCH THUÊ'})`;
+    }
+
+    function fmtVnd(n) {
+      return Number(n || 0).toLocaleString('vi-VN');
+    }
+
+    function onRoomChange() {
+      const code = document.getElementById('selRoom').value;
+      const p = ROOM_PROFILES[code];
+      document.getElementById('inOld').value = p.lastElec;
+      document.getElementById('inNew').value = p.lastElec;
+      document.getElementById('chkSkipRent').checked = false;
+      recalc();
+    }
+
+    function onMeterFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 900;
+          const scale = Math.min(1, maxW / img.width);
+          const c = document.createElement('canvas');
+          c.width = img.width * scale;
+          c.height = img.height * scale;
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          meterDataUrl = c.toDataURL('image/jpeg', 0.85);
+          const prev = document.getElementById('meterPreview');
+          prev.src = meterDataUrl;
+          prev.style.display = 'block';
+          document.getElementById('btnOcr').disabled = false;
+          document.getElementById('ocrStatus').textContent = 'Đã tải ảnh công tơ! Bấm "✨ AI Đọc Số Tự Động" hoặc nhập số vào ô Chỉ số mới.';
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function runAiOcr() {
+      if (!meterDataUrl) return;
+      const st = document.getElementById('ocrStatus');
+      st.textContent = 'Đang đọc chỉ số điện bằng AI...';
+      try {
+        const res = await fetch('/api/doc-cong-to', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image: meterDataUrl })
+        });
+        const out = await res.json();
+        if (out.ok && out.chi_so !== undefined) {
+          document.getElementById('inNew').value = out.chi_so;
+          st.textContent = `AI đã đọc chỉ số: ${out.chi_so} kWh (hãy kiểm tra lại rồi bấm Gửi & Lưu Hóa Đơn Online).`;
+          recalc();
+        } else {
+          st.textContent = out.loiNhan || 'Không đọc được tự động — bạn nhập tay chỉ số nhé.';
+        }
+      } catch {
+        st.textContent = 'Không kết nối được AI — bạn nhập tay chỉ số nhé.';
+      }
+    }
+
+    function recalc() {
+      const code = document.getElementById('selRoom').value;
+      const p = ROOM_PROFILES[code];
+      const oldVal = parseInt(document.getElementById('inOld').value || '0', 10);
+      const newVal = parseInt(document.getElementById('inNew').value || '0', 10);
+      const kwh = Math.max(0, newVal - oldVal);
+      const elecAmt = kwh * p.elecRate;
+      const skipRent = document.getElementById('chkSkipRent').checked;
+      const rentAmt = skipRent ? 0 : p.rent;
+
+      const items = [
+        { name: "Tiền nhà", sub: skipRent ? "Đã trừ tiền cọc tháng đầu" : document.getElementById('inPeriod').value, amt: rentAmt, ico: "🏠", bg: "#6366f1" },
+        { name: "Tiền điện", sub: `${kwh} kWh × ${fmtVnd(p.elecRate)}đ`, amt: elecAmt, ico: "⚡", bg: "#f97316" },
+        ...p.fixed
+      ];
+      const total = items.reduce((s, x) => s + x.amt, 0);
+
+      document.getElementById('outTag').textContent = `#${code}-2612`;
+      document.getElementById('outRoomTitle').textContent = `Phòng ${code} · ${p.tenant}`;
+      document.getElementById('outPeriodText').textContent = `Kỳ ${document.getElementById('inPeriod').value} · Lập ngày ${new Date().toLocaleDateString('vi-VN')}`;
+      document.getElementById('outTotal').textContent = fmtVnd(total) + 'đ';
+      document.getElementById('outTotalWords').textContent = `Tổng cộng: ${fmtVnd(total)} đồng`;
+      document.getElementById('outMeterRange').textContent = `${oldVal} → ${newVal}`;
+      document.getElementById('outKwh').textContent = `${kwh} kWh`;
+      document.getElementById('outDue').textContent = document.getElementById('inDue').value;
+
+      document.getElementById('outItemsList').innerHTML = items.map(it => `
+        <div class="item-row">
+          <div class="item-left">
+            <div class="item-ico" style="background:${it.bg};">${it.ico}</div>
+            <div>
+              <div class="item-name">${it.name}</div>
+              <div class="item-sub">${it.sub}</div>
+            </div>
+          </div>
+          <div class="item-amt">${fmtVnd(it.amt)}</div>
+        </div>
+      `).join('');
+
+      lastComputed = {
+        so_phong: code,
+        nguoi_thue: p.tenant,
+        ky_thu: document.getElementById('inPeriod').value,
+        chi_so_cu: oldVal,
+        chi_so_moi: newVal,
+        kwh,
+        tong_tien: total,
+        chi_tiet: items
+      };
+    }
+
+    async function submitBillOnline() {
+      if (!token) {
+        alert('Vui lòng đăng nhập tại mục Quản Lý Phòng Trọ trước khi gửi hóa đơn online!');
+        window.location.href = '/quan-ly-phong-tro.html';
+        return;
+      }
+      if (!meterDataUrl) {
+        if (!confirm('Bạn chưa chụp ảnh công tơ điện. Vẫn muốn gửi hóa đơn?')) return;
+      }
+      const res = await fetch('/api/hoa-don', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ ...lastComputed, anh_cong_to: meterDataUrl })
+      });
+      const out = await res.json();
+      if (!res.ok || !out.ok) return alert(out.loiNhan || 'Không lưu được hóa đơn online.');
+      alert(`Đã gửi & lưu hóa đơn ${out.id} thành công!`);
+      loadHistory();
+    }
+
+    async function togglePaid(id, nextState) {
+      const res = await fetch('/api/hoa-don', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ id, trang_thai: nextState })
+      });
+      const out = await res.json();
+      if (out.ok) loadHistory();
+      else alert(out.loiNhan || 'Lỗi cập nhật trạng thái.');
+    }
+
+    async function loadHistory() {
+      if (!token) return;
+      const res = await fetch('/api/hoa-don', { headers: { Authorization: 'Bearer ' + token } });
+      if (!res.ok) return;
+      const out = await res.json();
+      const bills = out.bills || [];
+      const isAdm = currentUser && (currentUser.is_admin || ['vtvcab17@gmail.com', 'admin'].includes((currentUser.email || '').toLowerCase()));
+      const grid = document.getElementById('billsGrid');
+      if (!bills.length) {
+        grid.innerHTML = '<p style="font-size:13px;color:#94a3b8;">Chưa có hóa đơn nào được gửi online.</p>';
+        return;
+      }
+      grid.innerHTML = bills.map(b => {
+        const paid = b.trang_thai === 'da_thanh_toan';
+        return `
+          <div class="bill-item">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>Phòng ${b.so_phong} · ${b.nguoi_thue || ''}</strong>
+              <span class="${paid ? 'badge-paid' : 'badge-unpaid'}">${paid ? 'Đã thanh toán ✅' : 'Chưa thanh toán'}</span>
+            </div>
+            <div style="font-size:12px;color:#94a3b8;margin-top:4px;">${b.ky_thu} · Điện: ${b.chi_so_cu} → ${b.chi_so_moi} (${b.kwh} kWh)</div>
+            <div style="font-size:19px;font-weight:800;color:#7dd3fc;margin-top:4px;">${fmtVnd(b.tong_tien)}đ</div>
+            ${b.anh_cong_to ? `<img src="${b.anh_cong_to}" alt="Ảnh công tơ Phòng ${b.so_phong}" />` : ''}
+            ${isAdm ? `<button class="btn-accent" style="width:100%;margin-top:6px;padding:7px;" onclick="togglePaid('${b.id}','${paid ? 'chua_thanh_toan' : 'da_thanh_toan'}')">${paid ? 'Đánh dấu Chưa đóng' : 'Xác nhận Đã thanh toán ✅'}</button>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    onRoomChange();
+    loadHistory();
+  </script>
+</body>
+</html>

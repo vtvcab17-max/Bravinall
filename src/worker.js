@@ -40,6 +40,8 @@ export default {
     if (url.pathname === "/api/auth/me") return thongTinTaiKhoan(request, env);
     if (url.pathname === "/api/phong-tro") return xuLyPhongTro(request, env, url);
     if (url.pathname === "/api/hop-dong") return xuLyHopDong(request, env, url);
+    if (url.pathname === "/api/doc-cong-to") return docAnhCongTo(request, env);
+    if (url.pathname === "/api/hoa-don") return xuLyHoaDon(request, env, url);
     return env.ASSETS.fetch(request);
   },
 };
@@ -75,6 +77,21 @@ async function baoDamBangPhongTro(env) {
       sha256 TEXT,
       tao_luc TEXT NOT NULL DEFAULT (datetime('now')),
       cap_nhat TEXT NOT NULL DEFAULT (datetime('now'))
+    )`),
+    env.DANH_SACH_CHO.prepare(`CREATE TABLE IF NOT EXISTS hoa_don_phong_tro (
+      id TEXT PRIMARY KEY,
+      so_phong TEXT NOT NULL,
+      nguoi_thue TEXT,
+      ky_thu TEXT NOT NULL,
+      chi_so_cu INTEGER NOT NULL,
+      chi_so_moi INTEGER NOT NULL,
+      kwh INTEGER NOT NULL,
+      tong_tien INTEGER NOT NULL,
+      chi_tiet_json TEXT NOT NULL,
+      anh_cong_to TEXT,
+      trang_thai TEXT NOT NULL DEFAULT 'chua_thanh_toan',
+      nguoi_gui TEXT,
+      tao_luc TEXT NOT NULL DEFAULT (datetime('now'))
     )`)
   ]);
 }
@@ -419,6 +436,98 @@ async function xuLyHopDong(request, env, url) {
   }
 
   return Response.json({ ok: false, loiNhan: "Phương thức không được hỗ trợ." }, { status: 405 });
+}
+
+async function docAnhCongTo(request, env) {
+  if (request.method !== "POST") return Response.json({ ok: false, loiNhan: "Chỉ nhận POST." }, { status: 405 });
+  const body = await request.json().catch(() => ({}));
+  const dataUrl = body.image || "";
+  if (!dataUrl.startsWith("data:image/")) {
+    return Response.json({ ok: false, loiNhan: "Thiếu ảnh công tơ điện." }, { status: 400 });
+  }
+  const apiKey = (env.GEMINI_API_KEY || "").trim();
+  if (!apiKey) {
+    return Response.json({
+      ok: false,
+      needsKey: true,
+      loiNhan: "Chưa gắn GEMINI_API_KEY trên Cloudflare nên chưa tự OCR ảnh — bạn nhập tay chỉ số điện nhìn thấy trên ảnh nhé (ảnh vẫn được lưu làm bằng chứng)."
+    });
+  }
+  try {
+    const [meta, b64] = dataUrl.split(",");
+    const mimeType = (meta.match(/data:(.*?);base64/) || [])[1] || "image/jpeg";
+    const resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: "Đọc chỉ số điện kWh trên ảnh công tơ điện Việt Nam này. Nếu là công tơ cơ có chữ số cuối màu đỏ (số thập phân/lẻ) thì BỎ số màu đỏ đó, chỉ lấy phần số nguyên kWh. Trả về đúng 1 số nguyên duy nhất, không thêm chữ gì khác." },
+              { inline_data: { mime_type: mimeType, data: b64 } }
+            ]
+          }]
+        })
+      }
+    );
+    const json = await resp.json();
+    const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const match = rawText.replace(/[.,\s]/g, "").match(/\d+/);
+    if (!match) return Response.json({ ok: false, loiNhan: "AI chưa đọc rõ số trên ảnh, bạn vui lòng nhập tay chỉ số giúp nhé." });
+    return Response.json({ ok: true, chi_so: parseInt(match[0], 10), raw: rawText.trim() });
+  } catch (e) {
+    return Response.json({ ok: false, loiNhan: "Lỗi kết nối AI đọc ảnh, bạn vui lòng nhập tay chỉ số nhé." });
+  }
+}
+
+async function xuLyHoaDon(request, env, url) {
+  if (!env.DANH_SACH_CHO) return Response.json({ ok: false, loiNhan: "D1 chưa được bật." }, { status: 503 });
+  const user = await xacThucUser(request, env);
+  if (!user) return Response.json({ ok: false, loiNhan: "Vui lòng đăng nhập để lưu hoặc xem hóa đơn." }, { status: 401 });
+  await baoDamBangPhongTro(env);
+  const isAdmin = Boolean(user.is_admin || laAdmin(user.email));
+
+  if (request.method === "GET") {
+    const q = isAdmin
+      ? env.DANH_SACH_CHO.prepare("SELECT * FROM hoa_don_phong_tro ORDER BY tao_luc DESC LIMIT 60")
+      : env.DANH_SACH_CHO.prepare("SELECT * FROM hoa_don_phong_tro WHERE LOWER(nguoi_gui) = ? ORDER BY tao_luc DESC LIMIT 20").bind(user.email);
+    const { results } = await q.all();
+    return Response.json({ ok: true, bills: results || [] });
+  }
+
+  if (request.method === "POST") {
+    const body = await request.json().catch(() => ({}));
+    const id = "BILL-" + (body.so_phong || "P") + "-" + crypto.randomUUID().slice(0, 6).toUpperCase();
+    await env.DANH_SACH_CHO.prepare(
+      `INSERT INTO hoa_don_phong_tro (id, so_phong, nguoi_thue, ky_thu, chi_so_cu, chi_so_moi, kwh, tong_tien, chi_tiet_json, anh_cong_to, trang_thai, nguoi_gui)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'chua_thanh_toan', ?)`
+    ).bind(
+      id,
+      String(body.so_phong || ""),
+      String(body.nguoi_thue || ""),
+      String(body.ky_thu || ""),
+      Number(body.chi_so_cu || 0),
+      Number(body.chi_so_moi || 0),
+      Number(body.kwh || 0),
+      Number(body.tong_tien || 0),
+      JSON.stringify(body.chi_tiet || []),
+      body.anh_cong_to || null,
+      user.email
+    ).run();
+    return Response.json({ ok: true, id });
+  }
+
+  if (request.method === "PUT") {
+    if (!isAdmin) return Response.json({ ok: false, loiNhan: "Chỉ Admin mới được xác nhận đã thanh toán." }, { status: 403 });
+    const body = await request.json().catch(() => ({}));
+    const id = (body.id || "").trim();
+    const st = body.trang_thai === "da_thanh_toan" ? "da_thanh_toan" : "chua_thanh_toan";
+    await env.DANH_SACH_CHO.prepare("UPDATE hoa_don_phong_tro SET trang_thai = ? WHERE id = ?").bind(st, id).run();
+    return Response.json({ ok: true, id, trang_thai: st });
+  }
+
+  return Response.json({ ok: false, loiNhan: "Phương thức không hỗ trợ." }, { status: 405 });
 }
 
 async function dangKy(request, env) {

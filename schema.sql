@@ -52,3 +52,20 @@ CREATE TABLE IF NOT EXISTS phong_tro (
   hop_dong_id  TEXT,
   tao_luc      TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Bảng Hóa đơn tiền phòng & ảnh chụp công tơ điện hàng tháng
+CREATE TABLE IF NOT EXISTS hoa_don_phong_tro (
+  id            TEXT PRIMARY KEY,
+  so_phong      TEXT NOT NULL,
+  nguoi_thue    TEXT,
+  ky_thu        TEXT NOT NULL,
+  chi_so_cu     INTEGER NOT NULL,
+  chi_so_moi    INTEGER NOT NULL,
+  kwh           INTEGER NOT NULL,
+  tong_tien     INTEGER NOT NULL,
+  chi_tiet_json TEXT NOT NULL,
+  anh_cong_to   TEXT,
+  trang_thai    TEXT NOT NULL DEFAULT 'chua_thanh_toan', -- 'chua_thanh_toan' | 'da_thanh_toan'
+  nguoi_gui     TEXT,
+  tao_luc       TEXT NOT NULL DEFAULT (datetime('now'))
+);
