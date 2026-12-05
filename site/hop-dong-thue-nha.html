@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Hợp Đồng Thuê Nhà Điện Tử — Bravinall</title>
   <meta name="description" content="Công cụ tạo, ký điện tử, chụp ảnh CCCD 2 mặt và xác thực SHA-256 Hợp đồng cho thuê nhà ở chuẩn Luật Việt Nam trên Bravinall." />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root {
       --bg: #131417;
@@ -382,7 +383,9 @@
   <div class="topbar">
     <div class="brand-left">
       <a class="brand-back" href="/">← Bravinall</a>
-      <h1>Hợp Đồng Thuê Nhà Điện Tử (Phân Vai Chủ Nhà & Khách Thuê)</h1>
+      <a class="brand-back" style="color:#fff;border-color:rgba(255,255,255,0.28);" href="/quan-ly-phong-tro.html">Quản Lý Phòng Trọ</a>
+      <a class="brand-back" style="background:var(--primary);color:#fff;border-color:var(--primary);" href="/hop-dong-thue-nha.html">Hợp Đồng Điện Tử</a>
+      <span id="topUserBadge" style="font-size:12px;color:#cbd5e1;"></span>
     </div>
     <div class="actions">
       <button class="btn-iris" onclick="saveOnline()">Lưu Online & Lấy Link Gửi Khách</button>
@@ -415,9 +418,10 @@
 
         <h2>1. Thông tin chung & Nhà cho thuê</h2>
         <div class="grid-2">
+          <div class="field"><label>Số phòng <span class="req">*</span></label><input id="in_so_phong" value="P101" oninput="render()" /></div>
           <div class="field"><label>Số hợp đồng</label><input id="in_so_hd" value="01/2026/HĐTN-ĐT" oninput="render()" /></div>
-          <div class="field"><label>Địa điểm ký</label><input id="in_noi_ky" value="Hà Nội" oninput="render()" /></div>
         </div>
+        <div class="field"><label>Địa điểm ký</label><input id="in_noi_ky" value="Hà Nội" oninput="render()" /></div>
         <div class="grid-2">
           <div class="field"><label>Ngày lập hợp đồng</label><input id="in_ngay_ky" type="date" oninput="render()" /></div>
           <div class="field"><label>Ngày bắt đầu thuê</label><input id="in_tu_ngay" type="date" oninput="render()" /></div>
@@ -629,6 +633,35 @@
         <strong>CHỨNG THỰC TOÀN VẸN THÔNG ĐIỆP DỮ LIỆU (E-CONTRACT SEAL)</strong>
         <div id="sealStatus">Trạng thái: Chờ đủ chữ ký 2 bên + 2 ảnh CCCD, sau đó bấm "Xác Thực & Đóng Dấu SHA-256".</div>
         <div class="ecert-hash" id="sealHash">SHA-256: Chưa tạo</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KHÓA ĐĂNG NHẬP BẮT BUỘC TRƯỚC KHI XEM & KÝ HỢP ĐỒNG -->
+  <div id="authGate" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.86);backdrop-filter:blur(6px);z-index:120;align-items:center;justify-content:center;padding:16px;">
+    <div style="background:#fff;border-radius:12px;padding:24px;max-width:440px;width:100%;box-shadow:0 12px 32px rgba(0,0,0,0.3);">
+      <h2 style="margin:0 0 6px;font-size:18px;color:#0f172a;">Yêu Cầu Đăng Nhập Trước Khi Xem & Ký</h2>
+      <p style="margin:0 0 14px;font-size:13px;color:#475569;">Để bảo mật thông tin phòng trọ và hợp đồng điện tử, bạn vui lòng đăng nhập bằng tài khoản đã tạo hoặc Google.</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#f1f5f9;padding:4px;border-radius:8px;margin-bottom:12px;">
+        <button id="gTabLogin" onclick="setGateMode('login')" style="background:#fff;color:#0f172a;padding:7px;">Đăng nhập</button>
+        <button id="gTabReg" onclick="setGateMode('register')" style="background:transparent;color:#475569;padding:7px;">Tạo tài khoản</button>
+      </div>
+      <div id="gRegOnly" style="display:none;">
+        <div class="field"><label>Họ và tên</label><input id="gName" placeholder="VD: Trần Thị B" /></div>
+        <div class="field"><label>Vai trò</label>
+          <select id="gRole">
+            <option value="khach_thue">Khách Thuê</option>
+            <option value="chu_nha">Chủ Nhà</option>
+          </select>
+        </div>
+      </div>
+      <div class="field"><label>Email hoặc Số điện thoại</label><input id="gEmail" placeholder="nhap@email.com hoặc 0988..." /></div>
+      <div class="field"><label>Mật khẩu</label><input id="gPass" type="password" placeholder="Tối thiểu 4 ký tự" /></div>
+      <button class="btn-iris" style="width:100%;" id="gSubmitBtn" onclick="submitGateAuth()">Đăng nhập để mở Hợp Đồng</button>
+      <div style="text-align:center;margin:12px 0 8px;font-size:12px;color:#64748b;">— HOẶC —</div>
+      <div id="gGoogleBtnWrap" style="display:flex;justify-content:center;"></div>
+      <div style="text-align:center;margin-top:12px;">
+        <a href="/quan-ly-phong-tro.html" style="font-size:12.5px;color:#5b4ce0;font-weight:600;text-decoration:none;">← Quay lại Quản Lý Phòng Trọ</a>
       </div>
     </div>
   </div>
@@ -845,10 +878,85 @@
     }
 
     let currentContractId = new URLSearchParams(window.location.search).get('id') || '';
+    let currentPhongId = new URLSearchParams(window.location.search).get('phong_id') || '';
+    let urlPhongNum = new URLSearchParams(window.location.search).get('phong') || '';
+    if (urlPhongNum) document.getElementById('in_so_phong').value = urlPhongNum;
     let isLocked = false;
+    let authToken = localStorage.getItem('bravinall_pt_token') || '';
+    let authUser = JSON.parse(localStorage.getItem('bravinall_pt_user') || 'null');
+    let gateMode = 'login';
+
+    function setGateMode(mode) {
+      gateMode = mode;
+      document.getElementById('gTabLogin').style.background = mode === 'login' ? '#fff' : 'transparent';
+      document.getElementById('gTabReg').style.background = mode === 'register' ? '#fff' : 'transparent';
+      document.getElementById('gRegOnly').style.display = mode === 'register' ? 'block' : 'none';
+      document.getElementById('gSubmitBtn').textContent = mode === 'register' ? 'Đăng ký & Mở Hợp Đồng' : 'Đăng nhập để mở Hợp Đồng';
+    }
+
+    async function submitGateAuth() {
+      const email = document.getElementById('gEmail').value.trim();
+      const mat_khau = document.getElementById('gPass').value;
+      const ho_ten = document.getElementById('gName').value.trim();
+      const vai_tro = document.getElementById('gRole').value;
+      const endpoint = gateMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, mat_khau, ho_ten, vai_tro })
+      });
+      const out = await res.json();
+      if (!res.ok || !out.ok) return alert(out.loiNhan || 'Đăng nhập thất bại.');
+      authToken = out.token;
+      authUser = out.user;
+      localStorage.setItem('bravinall_pt_token', authToken);
+      localStorage.setItem('bravinall_pt_user', JSON.stringify(authUser));
+      checkAuthGate();
+      loadFromUrl();
+    }
+
+    async function initGateGoogle() {
+      try {
+        const res = await fetch('/api/auth/config');
+        const cfg = await res.json();
+        if (cfg.googleClientId && window.google?.accounts?.id) {
+          google.accounts.id.initialize({
+            client_id: cfg.googleClientId,
+            callback: async (resp) => {
+              const r = await fetch('/api/auth/google', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id_token: resp.credential })
+              });
+              const out = await r.json();
+              if (out.ok) {
+                authToken = out.token;
+                authUser = out.user;
+                localStorage.setItem('bravinall_pt_token', authToken);
+                localStorage.setItem('bravinall_pt_user', JSON.stringify(authUser));
+                checkAuthGate();
+                loadFromUrl();
+              } else {
+                alert(out.loiNhan || 'Đăng nhập Google thất bại.');
+              }
+            }
+          });
+          google.accounts.id.renderButton(document.getElementById('gGoogleBtnWrap'), { theme: 'outline', size: 'large', width: 320 });
+        } else {
+          document.getElementById('gGoogleBtnWrap').innerHTML = '<span style="font-size:12px;color:#64748b;">(Cần gắn GOOGLE_CLIENT_ID trong wrangler.jsonc để bật nút Google)</span>';
+        }
+      } catch {}
+    }
+
+    function checkAuthGate() {
+      const loggedIn = Boolean(authToken && authUser);
+      document.getElementById('authGate').style.display = loggedIn ? 'none' : 'flex';
+      document.getElementById('topUserBadge').textContent = loggedIn ? `| Đang đăng nhập: ${authUser.ho_ten}` : '';
+      return loggedIn;
+    }
 
     const fieldKeys = [
-      'so_hd','noi_ky','ngay_ky','tu_ngay','a_ten','a_cccd','a_ngaycap','a_noicap','a_sdt','a_email','a_diachi',
+      'so_phong','so_hd','noi_ky','ngay_ky','tu_ngay','a_ten','a_cccd','a_ngaycap','a_noicap','a_sdt','a_email','a_diachi',
       'b_ten','b_cccd','b_ngaycap','b_noicap','b_sdt','b_email','b_diachi',
       'nha_diachi','nha_dt','muc_dich','thoi_han','gia_thue','tien_coc','ky_tt','bank','dien_nuoc','bao_truoc'
     ];
@@ -940,18 +1048,27 @@
     }
 
     async function saveOnline(sha256 = null) {
+      if (!checkAuthGate()) return false;
       if (isLocked) { alert('Hợp đồng đã niêm phong, không thể sửa.'); return false; }
       try {
         const res = await fetch('/api/hop-dong', {
           method: currentContractId ? 'PUT' : 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + authToken },
           body: JSON.stringify({
             id: currentContractId || undefined,
+            phong_id: currentPhongId || undefined,
+            so_phong: document.getElementById('in_so_phong').value.trim(),
             trang_thai: sha256 ? 'da_niemphong' : 'cho_khach_ky',
             sha256,
             data: collectPayload()
           })
         });
+        if (res.status === 401) {
+          localStorage.removeItem('bravinall_pt_token');
+          authToken = '';
+          checkAuthGate();
+          return false;
+        }
         const out = await res.json();
         if (!res.ok || !out.ok) {
           alert(out.loiNhan || 'Không lưu được hợp đồng online.');
@@ -967,9 +1084,17 @@
     }
 
     async function loadFromUrl() {
-      if (!currentContractId) return;
+      if (!currentContractId || !checkAuthGate()) return;
       try {
-        const res = await fetch('/api/hop-dong?id=' + encodeURIComponent(currentContractId));
+        const res = await fetch('/api/hop-dong?id=' + encodeURIComponent(currentContractId), {
+          headers: { Authorization: 'Bearer ' + authToken }
+        });
+        if (res.status === 401) {
+          localStorage.removeItem('bravinall_pt_token');
+          authToken = '';
+          checkAuthGate();
+          return;
+        }
         const out = await res.json();
         if (!res.ok || !out.ok) {
           alert(out.loiNhan || 'Không tải được hợp đồng từ máy chủ.');
@@ -1026,6 +1151,8 @@
     render();
     initCanvas('A');
     initCanvas('B');
+    checkAuthGate();
+    window.addEventListener('load', initGateGoogle);
     loadFromUrl();
   </script>
 </body>

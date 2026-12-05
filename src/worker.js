@@ -11,10 +11,204 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/api/dang-ky") return dangKy(request, env);
+    if (url.pathname === "/api/auth/config") return Response.json({ googleClientId: env.GOOGLE_CLIENT_ID || "" });
+    if (url.pathname === "/api/auth/register") return dangKyTaiKhoan(request, env);
+    if (url.pathname === "/api/auth/login") return dangNhap(request, env);
+    if (url.pathname === "/api/auth/google") return dangNhapGoogle(request, env);
+    if (url.pathname === "/api/auth/me") return thongTinTaiKhoan(request, env);
+    if (url.pathname === "/api/phong-tro") return xuLyPhongTro(request, env, url);
     if (url.pathname === "/api/hop-dong") return xuLyHopDong(request, env, url);
     return env.ASSETS.fetch(request);
   },
 };
+
+async function baoDamBangPhongTro(env) {
+  await env.DANH_SACH_CHO.batch([
+    env.DANH_SACH_CHO.prepare(`CREATE TABLE IF NOT EXISTS tai_khoan_phong_tro (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE,
+      ho_ten TEXT NOT NULL,
+      vai_tro TEXT NOT NULL DEFAULT 'khach_thue',
+      pass_hash TEXT,
+      tao_luc TEXT NOT NULL DEFAULT (datetime('now'))
+    )`),
+    env.DANH_SACH_CHO.prepare(`CREATE TABLE IF NOT EXISTS phong_tro (
+      id TEXT PRIMARY KEY,
+      so_phong TEXT NOT NULL,
+      ten_nha TEXT NOT NULL,
+      gia_thue TEXT NOT NULL,
+      trang_thai TEXT NOT NULL DEFAULT 'trong',
+      owner_id TEXT NOT NULL,
+      tenant_email TEXT,
+      hop_dong_id TEXT,
+      tao_luc TEXT NOT NULL DEFAULT (datetime('now'))
+    )`),
+    env.DANH_SACH_CHO.prepare(`CREATE TABLE IF NOT EXISTS hop_dong_thue_nha (
+      id TEXT PRIMARY KEY,
+      so_phong TEXT,
+      owner_id TEXT,
+      tenant_email TEXT,
+      data_json TEXT NOT NULL,
+      trang_thai TEXT NOT NULL DEFAULT 'cho_khach_ky',
+      sha256 TEXT,
+      tao_luc TEXT NOT NULL DEFAULT (datetime('now')),
+      cap_nhat TEXT NOT NULL DEFAULT (datetime('now'))
+    )`)
+  ]);
+}
+
+async function bamMatKhau(matKhau) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("bravinall-pwd:" + matKhau));
+  return [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function kyToken(payloadObj, env) {
+  const secret = env.SESSION_SECRET || "bravinall-phong-tro-secret-2026";
+  const payloadB64 = btoa(unescape(encodeURIComponent(JSON.stringify(payloadObj))));
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payloadB64));
+  const sigB64 = btoa(String.fromCharCode(...new Uint8Array(sig)));
+  return `${payloadB64}.${sigB64}`;
+}
+
+async function xacThucUser(request, env) {
+  const auth = request.headers.get("authorization") || "";
+  if (!auth.startsWith("Bearer ")) return null;
+  const token = auth.slice(7).trim();
+  const [payloadB64, sigB64] = token.split(".");
+  if (!payloadB64 || !sigB64) return null;
+  const secret = env.SESSION_SECRET || "bravinall-phong-tro-secret-2026";
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+  const sigBytes = Uint8Array.from(atob(sigB64), c => c.charCodeAt(0));
+  const ok = await crypto.subtle.verify("HMAC", key, sigBytes, new TextEncoder().encode(payloadB64));
+  if (!ok) return null;
+  try {
+    const user = JSON.parse(decodeURIComponent(escape(atob(payloadB64))));
+    if (user.exp && Date.now() > user.exp) return null;
+    return user;
+  } catch {
+    return null;
+  }
+}
+
+async function dangKyTaiKhoan(request, env) {
+  if (request.method !== "POST") return Response.json({ ok: false, loiNhan: "Chỉ nhận POST." }, { status: 405 });
+  if (!env.DANH_SACH_CHO) return Response.json({ ok: false, loiNhan: "D1 chưa được bật." }, { status: 503 });
+  await baoDamBangPhongTro(env);
+  const body = await request.json().catch(() => ({}));
+  const email = (body.email || "").trim().toLowerCase();
+  const hoTen = (body.ho_ten || "").trim();
+  const matKhau = body.mat_khau || "";
+  const vaiTro = body.vai_tro === "chu_nha" ? "chu_nha" : "khach_thue";
+  if (!email || !hoTen || matKhau.length < 4) {
+    return Response.json({ ok: false, loiNhan: "Vui lòng nhập đầy đủ Email/SĐT, Họ tên và Mật khẩu (>= 4 ký tự)." }, { status: 400 });
+  }
+  const existing = await env.DANH_SACH_CHO.prepare("SELECT id FROM tai_khoan_phong_tro WHERE email = ?").bind(email).first();
+  if (existing) return Response.json({ ok: false, loiNhan: "Tài khoản này đã tồn tại. Hãy chuyển sang tab Đăng nhập." }, { status: 409 });
+
+  const id = "U-" + crypto.randomUUID().slice(0, 8).toUpperCase();
+  const passHash = await bamMatKhau(matKhau);
+  await env.DANH_SACH_CHO.prepare(
+    "INSERT INTO tai_khoan_phong_tro (id, email, ho_ten, vai_tro, pass_hash) VALUES (?, ?, ?, ?, ?)"
+  ).bind(id, email, hoTen, vaiTro, passHash).run();
+
+  const user = { id, email, ho_ten: hoTen, vai_tro: vaiTro, exp: Date.now() + 7 * 86400 * 1000 };
+  const token = await kyToken(user, env);
+  return Response.json({ ok: true, token, user });
+}
+
+async function dangNhap(request, env) {
+  if (request.method !== "POST") return Response.json({ ok: false, loiNhan: "Chỉ nhận POST." }, { status: 405 });
+  if (!env.DANH_SACH_CHO) return Response.json({ ok: false, loiNhan: "D1 chưa được bật." }, { status: 503 });
+  await baoDamBangPhongTro(env);
+  const body = await request.json().catch(() => ({}));
+  const email = (body.email || "").trim().toLowerCase();
+  const matKhau = body.mat_khau || "";
+  const row = await env.DANH_SACH_CHO.prepare("SELECT id, email, ho_ten, vai_tro, pass_hash FROM tai_khoan_phong_tro WHERE email = ?").bind(email).first();
+  if (!row || !row.pass_hash || row.pass_hash !== await bamMatKhau(matKhau)) {
+    return Response.json({ ok: false, loiNhan: "Sai tài khoản hoặc mật khẩu." }, { status: 401 });
+  }
+  const user = { id: row.id, email: row.email, ho_ten: row.ho_ten, vai_tro: row.vai_tro, exp: Date.now() + 7 * 86400 * 1000 };
+  const token = await kyToken(user, env);
+  return Response.json({ ok: true, token, user });
+}
+
+async function dangNhapGoogle(request, env) {
+  if (request.method !== "POST") return Response.json({ ok: false, loiNhan: "Chỉ nhận POST." }, { status: 405 });
+  if (!env.DANH_SACH_CHO) return Response.json({ ok: false, loiNhan: "D1 chưa được bật." }, { status: 503 });
+  await baoDamBangPhongTro(env);
+  const body = await request.json().catch(() => ({}));
+  const idToken = body.id_token || "";
+  if (!idToken) return Response.json({ ok: false, loiNhan: "Thiếu Google id_token." }, { status: 400 });
+
+  const verifyRes = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(idToken));
+  if (!verifyRes.ok) return Response.json({ ok: false, loiNhan: "Token Google không hợp lệ." }, { status: 401 });
+  const gData = await verifyRes.json();
+  if (env.GOOGLE_CLIENT_ID && gData.aud !== env.GOOGLE_CLIENT_ID) {
+    return Response.json({ ok: false, loiNhan: "Google Client ID không khớp." }, { status: 401 });
+  }
+  const email = (gData.email || "").toLowerCase();
+  const hoTen = gData.name || email;
+  let row = await env.DANH_SACH_CHO.prepare("SELECT id, email, ho_ten, vai_tro FROM tai_khoan_phong_tro WHERE email = ?").bind(email).first();
+  if (!row) {
+    const id = "G-" + crypto.randomUUID().slice(0, 8).toUpperCase();
+    const vaiTro = body.vai_tro === "chu_nha" ? "chu_nha" : "khach_thue";
+    await env.DANH_SACH_CHO.prepare(
+      "INSERT INTO tai_khoan_phong_tro (id, email, ho_ten, vai_tro, pass_hash) VALUES (?, ?, ?, ?, NULL)"
+    ).bind(id, email, hoTen, vaiTro).run();
+    row = { id, email, ho_ten: hoTen, vai_tro: vaiTro };
+  }
+  const user = { id: row.id, email: row.email, ho_ten: row.ho_ten, vai_tro: row.vai_tro, exp: Date.now() + 7 * 86400 * 1000 };
+  const token = await kyToken(user, env);
+  return Response.json({ ok: true, token, user });
+}
+
+async function thongTinTaiKhoan(request, env) {
+  const user = await xacThucUser(request, env);
+  if (!user) return Response.json({ ok: false, loiNhan: "Chưa đăng nhập." }, { status: 401 });
+  return Response.json({ ok: true, user });
+}
+
+async function xuLyPhongTro(request, env, url) {
+  if (!env.DANH_SACH_CHO) return Response.json({ ok: false, loiNhan: "Cơ sở dữ liệu D1 chưa được bật." }, { status: 503 });
+  const user = await xacThucUser(request, env);
+  if (!user) return Response.json({ ok: false, loiNhan: "Vui lòng đăng nhập để quản lý phòng trọ." }, { status: 401 });
+  await baoDamBangPhongTro(env);
+
+  if (request.method === "GET") {
+    const { results } = await env.DANH_SACH_CHO.prepare(
+      "SELECT * FROM phong_tro WHERE owner_id = ? OR LOWER(tenant_email) = ? ORDER BY so_phong ASC"
+    ).bind(user.id, user.email).all();
+    return Response.json({ ok: true, rooms: results || [] });
+  }
+
+  if (request.method === "POST") {
+    const body = await request.json().catch(() => ({}));
+    const soPhong = (body.so_phong || "").trim();
+    const tenNha = (body.ten_nha || "").trim();
+    const giaThue = (body.gia_thue || "").trim();
+    const tenantEmail = (body.tenant_email || "").trim().toLowerCase();
+    if (!soPhong || !tenNha || !giaThue) {
+      return Response.json({ ok: false, loiNhan: "Vui lòng nhập Số phòng, Địa chỉ nhà và Giá thuê." }, { status: 400 });
+    }
+    const id = body.id || ("P-" + crypto.randomUUID().slice(0, 8).toUpperCase());
+    await env.DANH_SACH_CHO.prepare(
+      `INSERT INTO phong_tro (id, so_phong, ten_nha, gia_thue, trang_thai, owner_id, tenant_email)
+       VALUES (?, ?, ?, ?, 'trong', ?, ?)
+       ON CONFLICT(id) DO UPDATE SET so_phong=excluded.so_phong, ten_nha=excluded.ten_nha, gia_thue=excluded.gia_thue, tenant_email=excluded.tenant_email`
+    ).bind(id, soPhong, tenNha, giaThue, user.id, tenantEmail).run();
+    return Response.json({ ok: true, id });
+  }
+
+  if (request.method === "DELETE") {
+    const id = (url.searchParams.get("id") || "").trim();
+    if (!id) return Response.json({ ok: false, loiNhan: "Thiếu mã phòng." }, { status: 400 });
+    await env.DANH_SACH_CHO.prepare("DELETE FROM phong_tro WHERE id = ? AND owner_id = ?").bind(id, user.id).run();
+    return Response.json({ ok: true });
+  }
+
+  return Response.json({ ok: false, loiNhan: "Phương thức không hỗ trợ." }, { status: 405 });
+}
 
 async function xuLyHopDong(request, env, url) {
   if (!env.DANH_SACH_CHO) {
@@ -23,29 +217,36 @@ async function xuLyHopDong(request, env, url) {
       { status: 503 }
     );
   }
+  const user = await xacThucUser(request, env);
+  if (!user) {
+    return Response.json(
+      { ok: false, loiNhan: "Bắt buộc phải đăng nhập tài khoản trước khi xem hoặc ký hợp đồng điện tử." },
+      { status: 401 }
+    );
+  }
 
-  // Bảo đảm bảng tồn tại (an toàn nếu chưa chạy schema.sql thủ công).
-  await env.DANH_SACH_CHO.prepare(
-    `CREATE TABLE IF NOT EXISTS hop_dong_thue_nha (
-      id TEXT PRIMARY KEY,
-      data_json TEXT NOT NULL,
-      trang_thai TEXT NOT NULL DEFAULT 'cho_khach_ky',
-      sha256 TEXT,
-      tao_luc TEXT NOT NULL DEFAULT (datetime('now')),
-      cap_nhat TEXT NOT NULL DEFAULT (datetime('now'))
-    )`
-  ).run();
+  await baoDamBangPhongTro(env);
 
   if (request.method === "GET") {
     const id = (url.searchParams.get("id") || "").trim();
     if (!id) return Response.json({ ok: false, loiNhan: "Thiếu mã hợp đồng." }, { status: 400 });
     const row = await env.DANH_SACH_CHO.prepare(
-      "SELECT id, data_json, trang_thai, sha256, tao_luc, cap_nhat FROM hop_dong_thue_nha WHERE id = ?"
+      "SELECT id, so_phong, owner_id, tenant_email, data_json, trang_thai, sha256, tao_luc, cap_nhat FROM hop_dong_thue_nha WHERE id = ?"
     ).bind(id).first();
     if (!row) return Response.json({ ok: false, loiNhan: "Không tìm thấy hợp đồng này." }, { status: 404 });
+
+    const allowed = (row.owner_id === user.id) || (!row.tenant_email) || (row.tenant_email.toLowerCase() === user.email);
+    if (!allowed) {
+      return Response.json(
+        { ok: false, loiNhan: "Tài khoản của bạn không có quyền xem hợp đồng phòng này." },
+        { status: 403 }
+      );
+    }
+
     return Response.json({
       ok: true,
       id: row.id,
+      so_phong: row.so_phong,
       data: JSON.parse(row.data_json),
       trang_thai: row.trang_thai,
       sha256: row.sha256,
@@ -63,7 +264,7 @@ async function xuLyHopDong(request, env, url) {
     }
     const id = (body.id || url.searchParams.get("id") || ("HD-" + crypto.randomUUID().slice(0, 8).toUpperCase())).trim();
     const existing = await env.DANH_SACH_CHO.prepare(
-      "SELECT trang_thai FROM hop_dong_thue_nha WHERE id = ?"
+      "SELECT trang_thai, owner_id, tenant_email FROM hop_dong_thue_nha WHERE id = ?"
     ).bind(id).first();
 
     if (existing && existing.trang_thai === "da_niemphong") {
@@ -72,19 +273,34 @@ async function xuLyHopDong(request, env, url) {
         { status: 409 }
       );
     }
+    if (existing) {
+      const allowed = (existing.owner_id === user.id) || (!existing.tenant_email) || (existing.tenant_email.toLowerCase() === user.email);
+      if (!allowed) {
+        return Response.json({ ok: false, loiNhan: "Bạn không có quyền ký hoặc sửa hợp đồng này." }, { status: 403 });
+      }
+    }
 
+    const soPhong = (body.so_phong || body.data?.fields?.so_phong || "").trim();
+    const tenantEmail = (body.tenant_email || body.data?.fields?.b_email || "").trim().toLowerCase();
     const trangThai = body.sha256 ? "da_niemphong" : (body.trang_thai || "cho_khach_ky");
     const dataJson = JSON.stringify(body.data || {});
     const sha256 = body.sha256 || null;
 
     if (existing) {
       await env.DANH_SACH_CHO.prepare(
-        "UPDATE hop_dong_thue_nha SET data_json = ?, trang_thai = ?, sha256 = ?, cap_nhat = datetime('now') WHERE id = ?"
-      ).bind(dataJson, trangThai, sha256, id).run();
+        "UPDATE hop_dong_thue_nha SET so_phong = ?, tenant_email = ?, data_json = ?, trang_thai = ?, sha256 = ?, cap_nhat = datetime('now') WHERE id = ?"
+      ).bind(soPhong, tenantEmail, dataJson, trangThai, sha256, id).run();
     } else {
       await env.DANH_SACH_CHO.prepare(
-        "INSERT INTO hop_dong_thue_nha (id, data_json, trang_thai, sha256) VALUES (?, ?, ?, ?)"
-      ).bind(id, dataJson, trangThai, sha256).run();
+        "INSERT INTO hop_dong_thue_nha (id, so_phong, owner_id, tenant_email, data_json, trang_thai, sha256) VALUES (?, ?, ?, ?, ?, ?, ?)"
+      ).bind(id, soPhong, user.id, tenantEmail, dataJson, trangThai, sha256).run();
+    }
+
+    if (body.phong_id) {
+      const roomStatus = trangThai === "da_niemphong" ? "dang_thue" : "cho_khach_ky";
+      await env.DANH_SACH_CHO.prepare(
+        "UPDATE phong_tro SET hop_dong_id = ?, trang_thai = ?, tenant_email = COALESCE(NULLIF(?, ''), tenant_email) WHERE id = ?"
+      ).bind(id, roomStatus, tenantEmail, body.phong_id).run();
     }
 
     return Response.json({ ok: true, id, trang_thai: trangThai, sha256 });
