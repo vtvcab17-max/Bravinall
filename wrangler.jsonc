@@ -16,7 +16,7 @@
   // Điền Google OAuth Client ID (đuôi .apps.googleusercontent.com) để bật nút Đăng nhập bằng Google:
   // Lấy tại: https://console.cloud.google.com/apis/credentials (thêm origin https://bravinall.vtvcab17.workers.dev)
   "vars": {
-    "GOOGLE_CLIENT_ID": ""
+    "GOOGLE_CLIENT_ID": "48256280382-is1snfnq4ctptpeuc2igav6ub563881p.apps.googleusercontent.com"
   },
 
   "d1_databases": [
