@@ -477,6 +477,21 @@
       const rooms = out.rooms || [];
       document.getElementById('stRooms').textContent = rooms.length;
       const grid = document.getElementById('roomsGrid');
+      // Phòng chưa gắn mã: tự khớp hợp đồng theo số phòng (chỉ khi số phòng không trùng).
+      if (isAdmUser()) {
+        try {
+          const rc = await fetch('/api/hop-dong?list=1', { headers: { Authorization: 'Bearer ' + token } });
+          const contracts = rc.ok ? (await rc.json()).contracts || [] : [];
+          rooms.forEach(r => {
+            if (r.hop_dong_id || rooms.filter(x => x.so_phong === r.so_phong).length !== 1) return;
+            const c = contracts.find(x => String(x.so_phong).trim() === String(r.so_phong).trim());
+            if (!c) return;
+            r.hop_dong_id = c.id;
+            r.trang_thai = c.trang_thai === 'da_niemphong' ? 'dang_thue' : 'cho_khach_ky';
+            r.tenant_email = c.tenant_email || r.tenant_email;
+          });
+        } catch {}
+      }
       if (!rooms.length) {
         grid.innerHTML = '<p style="color:#94a3b8;font-size:13.5px;">Chưa có phòng nào.</p>';
       } else {
@@ -605,6 +620,8 @@
 
     renderApp();
     window.addEventListener('load', initGoogle);
+    // Quay lại tab thì tải trạng thái mới nhất.
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && token && currentUser) loadRooms(); });
   </script>
 </body>
 </html>
