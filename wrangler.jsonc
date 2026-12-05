@@ -13,6 +13,12 @@
   //   npx wrangler d1 execute bravinall-danh-sach-cho --remote --file=schema.sql
   // Chưa dán id thật thì xoá cả khối "d1_databases" này đi: trang vẫn chạy,
   // riêng form danh sách chờ sẽ báo "chưa bật" thay vì nuốt email của khách.
+  // Điền Google OAuth Client ID (đuôi .apps.googleusercontent.com) để bật nút Đăng nhập bằng Google:
+  // Lấy tại: https://console.cloud.google.com/apis/credentials (thêm origin https://bravinall.vtvcab17.workers.dev)
+  "vars": {
+    "GOOGLE_CLIENT_ID": ""
+  },
+
   "d1_databases": [
     {
       "binding": "DANH_SACH_CHO",

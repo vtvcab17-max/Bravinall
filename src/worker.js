@@ -11,7 +11,10 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/api/dang-ky") return dangKy(request, env);
-    if (url.pathname === "/api/auth/config") return Response.json({ googleClientId: env.GOOGLE_CLIENT_ID || "" });
+    if (url.pathname === "/api/auth/config") {
+      const gid = (env.GOOGLE_CLIENT_ID || "").trim();
+      return Response.json({ googleClientId: gid.endsWith(".apps.googleusercontent.com") ? gid : "" });
+    }
     if (url.pathname === "/api/auth/register") return dangKyTaiKhoan(request, env);
     if (url.pathname === "/api/auth/login") return dangNhap(request, env);
     if (url.pathname === "/api/auth/google") return dangNhapGoogle(request, env);

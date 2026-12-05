@@ -138,10 +138,12 @@
       <button class="btn btn-primary" id="authSubmitBtn" onclick="submitAuth()">Đăng nhập</button>
 
       <div style="text-align:center;margin:16px 0 10px;font-size:12px;color:#64748b;">— HOẶC —</div>
-      <div id="googleBtnWrap" style="display:flex;justify-content:center;"></div>
-      <div id="googleFallbackNote" style="display:none;text-align:center;font-size:12px;color:#64748b;background:#f8fafc;padding:8px;border-radius:6px;border:1px dashed #cbd5e1;">
-        Đăng nhập Google sẵn sàng sau khi gắn <code>GOOGLE_CLIENT_ID</code> vào <code>wrangler.jsonc</code>.
+      <div id="googleBtnWrap" style="display:flex;justify-content:center;">
+        <button class="btn" onclick="alert('Để bật Đăng nhập Google thật trên domain của bạn:\n1. Vào Google Cloud Console -> Credentials -> Tạo OAuth Client ID (Web application)\n2. Thêm Authorized JavaScript origin: ' + window.location.origin + '\n3. Dán Client ID vào mục GOOGLE_CLIENT_ID trong file wrangler.jsonc rồi chạy npx wrangler deploy')" style="background:#fff;border:1px solid #cbd5e1;color:#1e293b;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;">
+          <span style="font-weight:800;color:#4285F4;">G</span> Đăng nhập bằng Google
+        </button>
       </div>
+      <div id="googleFallbackNote" style="display:none;"></div>
     </div>
 
     <!-- KHU VỰC QUẢN LÝ PHÒNG TRỌ (SAU KHI ĐĂNG NHẬP) -->
