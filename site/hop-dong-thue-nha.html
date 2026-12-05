@@ -694,10 +694,9 @@
     }
 
     let assets = [
-      { name: "Điều hòa 2 chiều", qty: "02", cond: "Hoạt động tốt" },
-      { name: "Bình nóng lạnh", qty: "02", cond: "Hoạt động tốt" },
-      { name: "Tủ lạnh & Máy giặt", qty: "02", cond: "Mới 90%" },
-      { name: "Bộ chìa khóa & Thẻ từ", qty: "02 bộ", cond: "Đầy đủ" }
+      { name: "Điều hòa", qty: "01", cond: "Hoạt động tốt" },
+      { name: "Bình nóng lạnh", qty: "01", cond: "Hoạt động tốt" },
+      { name: "Bộ chìa khóa phòng & cổng", qty: "01 bộ", cond: "Đầy đủ" }
     ];
 
     function renderAssetInputs() {
@@ -705,11 +704,11 @@
       wrap.innerHTML = '';
       assets.forEach((item, idx) => {
         const row = document.createElement('div');
-        row.style.cssText = 'display:grid;grid-template-columns:1.5fr 0.6fr 1fr auto;gap:5px;margin-bottom:6px;';
+        row.style.cssText = 'display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,0.55fr) minmax(0,1fr) auto;gap:5px;margin-bottom:6px;';
         row.innerHTML = `
-          <input value="${item.name}" oninput="assets[${idx}].name=this.value;renderAssetsTable();" placeholder="Tên thiết bị" />
-          <input value="${item.qty}" oninput="assets[${idx}].qty=this.value;renderAssetsTable();" placeholder="SL" />
-          <input value="${item.cond}" oninput="assets[${idx}].cond=this.value;renderAssetsTable();" placeholder="Tình trạng" />
+          <input style="min-width:0;" value="${item.name}" oninput="assets[${idx}].name=this.value;renderAssetsTable();" placeholder="Tên thiết bị" />
+          <input style="min-width:0;" value="${item.qty}" oninput="assets[${idx}].qty=this.value;renderAssetsTable();" placeholder="SL" />
+          <input style="min-width:0;" value="${item.cond}" oninput="assets[${idx}].cond=this.value;renderAssetsTable();" placeholder="Tình trạng" />
           <button class="btn-warn btn-sm" onclick="assets.splice(${idx},1);renderAssetInputs();renderAssetsTable();">X</button>
         `;
         wrap.appendChild(row);
@@ -1233,7 +1232,20 @@
     }
 
     async function loadFromUrl() {
-      if (!currentContractId || !checkAuthGate()) return;
+      if (!checkAuthGate()) return;
+      if (!currentContractId && !isCurrentUserAdmin()) {
+        // Nếu Khách thuê mở /hop-dong-thue-nha không kèm ?id=..., tự động tìm và mở hợp đồng duy nhất của khách
+        try {
+          const rList = await fetch('/api/hop-dong?list=1', { headers: { Authorization: 'Bearer ' + authToken } });
+          if (rList.ok) {
+            const jList = await rList.json();
+            if (jList.contracts && jList.contracts.length > 0) {
+              currentContractId = jList.contracts[0].id;
+            }
+          }
+        } catch {}
+      }
+      if (!currentContractId) return;
       try {
         const res = await fetch('/api/hop-dong?id=' + encodeURIComponent(currentContractId), {
           headers: { Authorization: 'Bearer ' + authToken }
@@ -1251,9 +1263,8 @@
         }
         applyPayload(out.data);
         showShareBanner(out.id, out.trang_thai, out.sha256);
-        if (out.trang_thai !== 'da_niemphong' && out.data?.sigA?.drawn && !out.data?.sigB?.drawn) {
-          switchRole('tenant');
-        }
+        applyRolePermissions();
+        updateWorkflowUI();
       } catch (e) {
         console.warn('Offline/local mode:', e);
       }
