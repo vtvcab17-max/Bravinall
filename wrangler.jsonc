@@ -8,5 +8,12 @@
   },
   "vars": {
     "GOOGLE_CLIENT_ID": "48256280382-is1snfnq4ctptpeuc2igav6ub563881p.apps.googleusercontent.com"
-  }
+  },
+  "d1_databases": [
+    {
+      "binding": "DANH_SACH_CHO",
+      "database_name": "bravinall-danh-sach-cho",
+      "database_id": "6c489bd3-7b9e-45b1-a4ca-966eb2312695"
+    }
+  ]
 }
