@@ -107,6 +107,7 @@
     </div>
     <div id="userBar" style="display:none;align-items:center;gap:10px;font-size:13px;">
       <span id="userLabel"></span>
+      <button id="btnChangeAdminPass" class="btn btn-accent btn-sm" style="display:none;" onclick="changeAdminPassword()">Đổi MK Admin</button>
       <button class="btn btn-warn btn-sm" onclick="logout()">Đăng xuất</button>
     </div>
   </div>
@@ -123,17 +124,10 @@
       </div>
 
       <div id="regOnly" style="display:none;">
-        <div class="field"><label>Họ và tên</label><input id="authName" placeholder="VD: Nguyễn Văn A" /></div>
-        <div class="field">
-          <label>Vai trò</label>
-          <select id="authRole">
-            <option value="chu_nha">Chủ Nhà (Tạo phòng & lập hợp đồng)</option>
-            <option value="khach_thue">Khách Thuê (Xem phòng & ký hợp đồng)</option>
-          </select>
-        </div>
+        <div class="field"><label>Họ và tên Khách Thuê</label><input id="authName" placeholder="VD: Trần Thị B" /></div>
       </div>
 
-      <div class="field"><label>Email hoặc Số điện thoại</label><input id="authEmail" placeholder="nhap@email.com hoặc 0912..." /></div>
+      <div class="field"><label>Tài khoản (Email / SĐT / admin)</label><input id="authEmail" placeholder="nhap@email.com hoặc admin" /></div>
       <div class="field"><label>Mật khẩu</label><input id="authPass" type="password" placeholder="Tối thiểu 4 ký tự" /></div>
       <button class="btn btn-primary" id="authSubmitBtn" onclick="submitAuth()">Đăng nhập</button>
 
@@ -186,12 +180,11 @@
       const email = document.getElementById('authEmail').value.trim();
       const mat_khau = document.getElementById('authPass').value;
       const ho_ten = document.getElementById('authName').value.trim();
-      const vai_tro = document.getElementById('authRole').value;
       const endpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, mat_khau, ho_ten, vai_tro })
+        body: JSON.stringify({ email, mat_khau, ho_ten })
       });
       const out = await res.json();
       if (!res.ok || !out.ok) return alert(out.loiNhan || 'Lỗi đăng nhập.');
@@ -302,15 +295,28 @@
       loadRooms();
     }
 
+    async function changeAdminPassword() {
+      const mk = prompt('Nhập mật khẩu mới cho tài khoản "admin" (tối thiểu 6 ký tự):');
+      if (!mk) return;
+      const res = await fetch('/api/auth/admin-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ mat_khau_moi: mk })
+      });
+      const out = await res.json();
+      alert(out.loiNhan || (out.ok ? 'Đã đổi mật khẩu Admin thành công!' : 'Lỗi đổi mật khẩu.'));
+    }
+
     function renderApp() {
       const loggedIn = Boolean(token && currentUser);
       document.getElementById('authSection').style.display = loggedIn ? 'none' : 'block';
       document.getElementById('appSection').style.display = loggedIn ? 'block' : 'none';
       document.getElementById('userBar').style.display = loggedIn ? 'flex' : 'none';
       if (loggedIn) {
-        const isAdm = currentUser.is_admin || (currentUser.email || '').toLowerCase() === 'vtvcab17@gmail.com';
-        document.getElementById('userLabel').innerHTML = `${currentUser.ho_ten} (${currentUser.email})` + (isAdm ? ' <span style="background:#F2C14E;color:#131417;padding:2px 6px;border-radius:4px;font-weight:800;font-size:11px;margin-left:4px;">ADMIN</span>' : '');
-        document.getElementById('createRoomCard').style.display = (isAdm || currentUser.vai_tro === 'chu_nha') ? 'block' : 'none';
+        const isAdm = currentUser.is_admin || ['vtvcab17@gmail.com', 'admin'].includes((currentUser.email || '').toLowerCase());
+        document.getElementById('userLabel').innerHTML = `${currentUser.ho_ten} (${currentUser.email})` + (isAdm ? ' <span style="background:#F2C14E;color:#131417;padding:2px 6px;border-radius:4px;font-weight:800;font-size:11px;margin-left:4px;">ADMIN</span>' : ' <span style="background:#7B6CF6;color:#fff;padding:2px 6px;border-radius:4px;font-weight:700;font-size:11px;margin-left:4px;">KHÁCH THUÊ</span>');
+        document.getElementById('createRoomCard').style.display = isAdm ? 'block' : 'none';
+        document.getElementById('btnChangeAdminPass').style.display = isAdm ? 'inline-block' : 'none';
         loadRooms();
       }
     }

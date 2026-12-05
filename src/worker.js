@@ -6,10 +6,23 @@
 const GIOI_HAN_GIO = 5;        // số lần gửi tối đa trong 1 giờ cho mỗi địa chỉ mạng
 const DAI_EMAIL_TOI_DA = 200;
 const DAI_NGUON_TOI_DA = 60;
-const ADMIN_EMAILS = new Set(["vtvcab17@gmail.com"]);
+const ADMIN_EMAILS = new Set(["vtvcab17@gmail.com", "admin"]);
 
 function laAdmin(email) {
   return ADMIN_EMAILS.has((email || "").trim().toLowerCase());
+}
+
+async function baoDamAdmin(env) {
+  const row = await env.DANH_SACH_CHO.prepare(
+    "SELECT id FROM tai_khoan_phong_tro WHERE email = 'admin'"
+  ).first();
+  if (!row) {
+    const initPass = env.ADMIN_PASSWORD || "Bravinall@2026";
+    const passHash = await bamMatKhau(initPass);
+    await env.DANH_SACH_CHO.prepare(
+      "INSERT OR IGNORE INTO tai_khoan_phong_tro (id, email, ho_ten, vai_tro, pass_hash) VALUES ('ADMIN-01', 'admin', 'Admin Chủ Nhà', 'chu_nha', ?)"
+    ).bind(passHash).run();
+  }
 }
 
 export default {
@@ -23,6 +36,7 @@ export default {
     if (url.pathname === "/api/auth/register") return dangKyTaiKhoan(request, env);
     if (url.pathname === "/api/auth/login") return dangNhap(request, env);
     if (url.pathname === "/api/auth/google") return dangNhapGoogle(request, env);
+    if (url.pathname === "/api/auth/admin-password") return doiMatKhauAdmin(request, env);
     if (url.pathname === "/api/auth/me") return thongTinTaiKhoan(request, env);
     if (url.pathname === "/api/phong-tro") return xuLyPhongTro(request, env, url);
     if (url.pathname === "/api/hop-dong") return xuLyHopDong(request, env, url);
@@ -103,11 +117,11 @@ async function dangKyTaiKhoan(request, env) {
   if (request.method !== "POST") return Response.json({ ok: false, loiNhan: "Chỉ nhận POST." }, { status: 405 });
   if (!env.DANH_SACH_CHO) return Response.json({ ok: false, loiNhan: "D1 chưa được bật." }, { status: 503 });
   await baoDamBangPhongTro(env);
+  await baoDamAdmin(env);
   const body = await request.json().catch(() => ({}));
   const email = (body.email || "").trim().toLowerCase();
   const hoTen = (body.ho_ten || "").trim();
   const matKhau = body.mat_khau || "";
-  const vaiTro = body.vai_tro === "chu_nha" ? "chu_nha" : "khach_thue";
   if (!email || !hoTen || matKhau.length < 4) {
     return Response.json({ ok: false, loiNhan: "Vui lòng nhập đầy đủ Email/SĐT, Họ tên và Mật khẩu (>= 4 ký tự)." }, { status: 400 });
   }
@@ -116,7 +130,7 @@ async function dangKyTaiKhoan(request, env) {
 
   const id = "U-" + crypto.randomUUID().slice(0, 8).toUpperCase();
   const isAdmin = laAdmin(email);
-  const finalRole = isAdmin ? "chu_nha" : vaiTro;
+  const finalRole = isAdmin ? "chu_nha" : "khach_thue";
   const passHash = await bamMatKhau(matKhau);
   await env.DANH_SACH_CHO.prepare(
     "INSERT INTO tai_khoan_phong_tro (id, email, ho_ten, vai_tro, pass_hash) VALUES (?, ?, ?, ?, ?)"
@@ -131,6 +145,7 @@ async function dangNhap(request, env) {
   if (request.method !== "POST") return Response.json({ ok: false, loiNhan: "Chỉ nhận POST." }, { status: 405 });
   if (!env.DANH_SACH_CHO) return Response.json({ ok: false, loiNhan: "D1 chưa được bật." }, { status: 503 });
   await baoDamBangPhongTro(env);
+  await baoDamAdmin(env);
   const body = await request.json().catch(() => ({}));
   const email = (body.email || "").trim().toLowerCase();
   const matKhau = body.mat_khau || "";
@@ -139,10 +154,31 @@ async function dangNhap(request, env) {
     return Response.json({ ok: false, loiNhan: "Sai tài khoản hoặc mật khẩu." }, { status: 401 });
   }
   const isAdmin = laAdmin(row.email);
-  const finalRole = isAdmin ? "chu_nha" : row.vai_tro;
+  const finalRole = isAdmin ? "chu_nha" : "khach_thue";
   const user = { id: row.id, email: row.email, ho_ten: row.ho_ten, vai_tro: finalRole, is_admin: isAdmin, exp: Date.now() + 7 * 86400 * 1000 };
   const token = await kyToken(user, env);
   return Response.json({ ok: true, token, user });
+}
+
+async function doiMatKhauAdmin(request, env) {
+  if (request.method !== "POST") return Response.json({ ok: false, loiNhan: "Chỉ nhận POST." }, { status: 405 });
+  if (!env.DANH_SACH_CHO) return Response.json({ ok: false, loiNhan: "D1 chưa được bật." }, { status: 503 });
+  const user = await xacThucUser(request, env);
+  if (!user || !(user.is_admin || laAdmin(user.email))) {
+    return Response.json({ ok: false, loiNhan: "Chỉ Admin mới có quyền đổi mật khẩu Admin." }, { status: 403 });
+  }
+  await baoDamBangPhongTro(env);
+  await baoDamAdmin(env);
+  const body = await request.json().catch(() => ({}));
+  const newPass = (body.mat_khau_moi || "").trim();
+  if (newPass.length < 6) {
+    return Response.json({ ok: false, loiNhan: "Mật khẩu Admin mới cần tối thiểu 6 ký tự." }, { status: 400 });
+  }
+  const passHash = await bamMatKhau(newPass);
+  await env.DANH_SACH_CHO.prepare(
+    "UPDATE tai_khoan_phong_tro SET pass_hash = ? WHERE email = 'admin'"
+  ).bind(passHash).run();
+  return Response.json({ ok: true, loiNhan: "Đã cập nhật mật khẩu tài khoản 'admin' thành công." });
 }
 
 async function dangNhapGoogle(request, env) {
@@ -165,7 +201,7 @@ async function dangNhapGoogle(request, env) {
   let row = await env.DANH_SACH_CHO.prepare("SELECT id, email, ho_ten, vai_tro FROM tai_khoan_phong_tro WHERE email = ?").bind(email).first();
   if (!row) {
     const id = "G-" + crypto.randomUUID().slice(0, 8).toUpperCase();
-    const vaiTro = isAdmin ? "chu_nha" : (body.vai_tro === "chu_nha" ? "chu_nha" : "khach_thue");
+    const vaiTro = isAdmin ? "chu_nha" : "khach_thue";
     await env.DANH_SACH_CHO.prepare(
       "INSERT INTO tai_khoan_phong_tro (id, email, ho_ten, vai_tro, pass_hash) VALUES (?, ?, ?, ?, NULL)"
     ).bind(id, email, hoTen, vaiTro).run();
@@ -174,7 +210,7 @@ async function dangNhapGoogle(request, env) {
     await env.DANH_SACH_CHO.prepare("UPDATE tai_khoan_phong_tro SET vai_tro = 'chu_nha' WHERE id = ?").bind(row.id).run();
     row.vai_tro = "chu_nha";
   }
-  const finalRole = isAdmin ? "chu_nha" : row.vai_tro;
+  const finalRole = isAdmin ? "chu_nha" : "khach_thue";
   const user = { id: row.id, email: row.email, ho_ten: row.ho_ten, vai_tro: finalRole, is_admin: isAdmin, exp: Date.now() + 7 * 86400 * 1000 };
   const token = await kyToken(user, env);
   return Response.json({ ok: true, token, user });
@@ -201,6 +237,9 @@ async function xuLyPhongTro(request, env, url) {
   }
 
   if (request.method === "POST") {
+    if (!(user.is_admin || laAdmin(user.email))) {
+      return Response.json({ ok: false, loiNhan: "Chỉ Admin (Chủ nhà) mới có quyền thêm hoặc sửa phòng." }, { status: 403 });
+    }
     const body = await request.json().catch(() => ({}));
     const soPhong = (body.so_phong || "").trim();
     const tenNha = (body.ten_nha || "").trim();
@@ -286,9 +325,13 @@ async function xuLyHopDong(request, env, url) {
     }
     const id = (body.id || url.searchParams.get("id") || ("HD-" + crypto.randomUUID().slice(0, 8).toUpperCase())).trim();
     const existing = await env.DANH_SACH_CHO.prepare(
-      "SELECT trang_thai, owner_id, tenant_email FROM hop_dong_thue_nha WHERE id = ?"
+      "SELECT trang_thai, owner_id, tenant_email, data_json, so_phong FROM hop_dong_thue_nha WHERE id = ?"
     ).bind(id).first();
 
+    const isAdmin = Boolean(user.is_admin || laAdmin(user.email));
+    if (!existing && !isAdmin) {
+      return Response.json({ ok: false, loiNhan: "Chỉ Admin (Chủ nhà) mới được tạo hợp đồng mới." }, { status: 403 });
+    }
     if (existing && existing.trang_thai === "da_niemphong") {
       return Response.json(
         { ok: false, loiNhan: "Hợp đồng này đã được niêm phong SHA-256, không thể chỉnh sửa." },
@@ -296,16 +339,34 @@ async function xuLyHopDong(request, env, url) {
       );
     }
     if (existing) {
-      const allowed = (user.is_admin || laAdmin(user.email)) || (existing.owner_id === user.id) || (!existing.tenant_email) || (existing.tenant_email.toLowerCase() === user.email);
+      const allowed = isAdmin || (existing.owner_id === user.id) || (!existing.tenant_email) || (existing.tenant_email.toLowerCase() === user.email);
       if (!allowed) {
         return Response.json({ ok: false, loiNhan: "Bạn không có quyền ký hoặc sửa hợp đồng này." }, { status: 403 });
       }
     }
 
-    const soPhong = (body.so_phong || body.data?.fields?.so_phong || "").trim();
-    const tenantEmail = (body.tenant_email || body.data?.fields?.b_email || "").trim().toLowerCase();
+    let mergedData = body.data || {};
+    if (existing && !isAdmin) {
+      // Bảo vệ 2 lớp: Khách thuê chỉ được cập nhật phần Bên B, CCCD và chữ ký Bên B; không được sửa phần Chủ nhà.
+      const prev = JSON.parse(existing.data_json || "{}");
+      const tenantOnlyFields = ["b_ten", "b_cccd", "b_ngaycap", "b_noicap", "b_sdt", "b_email", "b_diachi", "muc_dich"];
+      const safeFields = { ...(prev.fields || {}) };
+      tenantOnlyFields.forEach(k => {
+        if (mergedData.fields && mergedData.fields[k] !== undefined) safeFields[k] = mergedData.fields[k];
+      });
+      mergedData = {
+        fields: safeFields,
+        assets: prev.assets || [],
+        cccdImages: mergedData.cccdImages || prev.cccdImages || { front: null, back: null },
+        sigA: prev.sigA || { drawn: false, time: "", img: null },
+        sigB: mergedData.sigB || prev.sigB || { drawn: false, time: "", img: null }
+      };
+    }
+
+    const soPhong = isAdmin ? (body.so_phong || mergedData?.fields?.so_phong || "").trim() : (existing?.so_phong || "");
+    const tenantEmail = (body.tenant_email || mergedData?.fields?.b_email || "").trim().toLowerCase();
     const trangThai = body.sha256 ? "da_niemphong" : (body.trang_thai || "cho_khach_ky");
-    const dataJson = JSON.stringify(body.data || {});
+    const dataJson = JSON.stringify(mergedData);
     const sha256 = body.sha256 || null;
 
     if (existing) {

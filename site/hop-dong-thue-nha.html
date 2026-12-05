@@ -647,15 +647,9 @@
         <button id="gTabReg" onclick="setGateMode('register')" style="background:transparent;color:#475569;padding:7px;">Tạo tài khoản</button>
       </div>
       <div id="gRegOnly" style="display:none;">
-        <div class="field"><label>Họ và tên</label><input id="gName" placeholder="VD: Trần Thị B" /></div>
-        <div class="field"><label>Vai trò</label>
-          <select id="gRole">
-            <option value="khach_thue">Khách Thuê</option>
-            <option value="chu_nha">Chủ Nhà</option>
-          </select>
-        </div>
+        <div class="field"><label>Họ và tên Khách Thuê</label><input id="gName" placeholder="VD: Trần Thị B" /></div>
       </div>
-      <div class="field"><label>Email hoặc Số điện thoại</label><input id="gEmail" placeholder="nhap@email.com hoặc 0988..." /></div>
+      <div class="field"><label>Tài khoản (Email / SĐT / admin)</label><input id="gEmail" placeholder="nhap@email.com hoặc admin" /></div>
       <div class="field"><label>Mật khẩu</label><input id="gPass" type="password" placeholder="Tối thiểu 4 ký tự" /></div>
       <button class="btn-iris" style="width:100%;" id="gSubmitBtn" onclick="submitGateAuth()">Đăng nhập để mở Hợp Đồng</button>
       <div style="text-align:center;margin:12px 0 8px;font-size:12px;color:#64748b;">— HOẶC —</div>
@@ -898,12 +892,11 @@
       const email = document.getElementById('gEmail').value.trim();
       const mat_khau = document.getElementById('gPass').value;
       const ho_ten = document.getElementById('gName').value.trim();
-      const vai_tro = document.getElementById('gRole').value;
       const endpoint = gateMode === 'register' ? '/api/auth/register' : '/api/auth/login';
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, mat_khau, ho_ten, vai_tro })
+        body: JSON.stringify({ email, mat_khau, ho_ten })
       });
       const out = await res.json();
       if (!res.ok || !out.ok) return alert(out.loiNhan || 'Đăng nhập thất bại.');
@@ -948,10 +941,31 @@
       } catch {}
     }
 
+    function isCurrentUserAdmin() {
+      if (!authUser) return false;
+      return Boolean(authUser.is_admin || ['vtvcab17@gmail.com', 'admin'].includes((authUser.email || '').toLowerCase()));
+    }
+
+    function applyRolePermissions() {
+      const isAdm = isCurrentUserAdmin();
+      const landlordSec = document.getElementById('sec_landlord');
+      landlordSec.querySelectorAll('input, button, select, textarea').forEach(el => {
+        el.disabled = !isAdm || isLocked;
+      });
+      document.getElementById('sigA').style.pointerEvents = (isAdm && !isLocked) ? 'auto' : 'none';
+      document.getElementById('tab_all').style.display = isAdm ? 'block' : 'none';
+      document.getElementById('tab_landlord').style.display = isAdm ? 'block' : 'none';
+      if (!isAdm) {
+        switchRole('tenant');
+      }
+    }
+
     function checkAuthGate() {
       const loggedIn = Boolean(authToken && authUser);
       document.getElementById('authGate').style.display = loggedIn ? 'none' : 'flex';
-      document.getElementById('topUserBadge').textContent = loggedIn ? `| Đang đăng nhập: ${authUser.ho_ten}` : '';
+      const isAdm = isCurrentUserAdmin();
+      document.getElementById('topUserBadge').textContent = loggedIn ? `| ${authUser.ho_ten} (${isAdm ? 'ADMIN' : 'KHÁCH THUÊ'})` : '';
+      if (loggedIn) applyRolePermissions();
       return loggedIn;
     }
 
