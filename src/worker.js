@@ -428,7 +428,30 @@ async function xuLyHopDong(request, env, url) {
       ).bind(id, roomStatus, tenantEmail, body.phong_id).run();
     }
 
-    return Response.json({ ok: true, id, trang_thai: trangThai, sha256 });
+    // Tự động lưu trọn bộ Hợp đồng + Ảnh CCCD 2 mặt (tất cả người ở) + Chữ ký về Google Drive khi 2 bên ký khóa xong
+    let driveUrl = null;
+    if (trangThai === "da_niemphong" && env.DRIVE_WEBHOOK_URL) {
+      try {
+        const dResp = await fetch(env.DRIVE_WEBHOOK_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: "hop_dong",
+            id,
+            so_phong: soPhong,
+            tenant_email: tenantEmail,
+            sha256,
+            data: mergedData
+          })
+        });
+        if (dResp.ok) {
+          const dJson = await dResp.json().catch(() => ({}));
+          if (dJson.folderUrl) driveUrl = dJson.folderUrl;
+        }
+      } catch {}
+    }
+
+    return Response.json({ ok: true, id, trang_thai: trangThai, sha256, drive_url: driveUrl });
   }
 
   return Response.json({ ok: false, loiNhan: "Phương thức không được hỗ trợ." }, { status: 405 });
