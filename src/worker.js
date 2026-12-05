@@ -6,6 +6,11 @@
 const GIOI_HAN_GIO = 5;        // số lần gửi tối đa trong 1 giờ cho mỗi địa chỉ mạng
 const DAI_EMAIL_TOI_DA = 200;
 const DAI_NGUON_TOI_DA = 60;
+const ADMIN_EMAILS = new Set(["vtvcab17@gmail.com"]);
+
+function laAdmin(email) {
+  return ADMIN_EMAILS.has((email || "").trim().toLowerCase());
+}
 
 export default {
   async fetch(request, env, ctx) {
@@ -110,12 +115,14 @@ async function dangKyTaiKhoan(request, env) {
   if (existing) return Response.json({ ok: false, loiNhan: "Tài khoản này đã tồn tại. Hãy chuyển sang tab Đăng nhập." }, { status: 409 });
 
   const id = "U-" + crypto.randomUUID().slice(0, 8).toUpperCase();
+  const isAdmin = laAdmin(email);
+  const finalRole = isAdmin ? "chu_nha" : vaiTro;
   const passHash = await bamMatKhau(matKhau);
   await env.DANH_SACH_CHO.prepare(
     "INSERT INTO tai_khoan_phong_tro (id, email, ho_ten, vai_tro, pass_hash) VALUES (?, ?, ?, ?, ?)"
-  ).bind(id, email, hoTen, vaiTro, passHash).run();
+  ).bind(id, email, hoTen, finalRole, passHash).run();
 
-  const user = { id, email, ho_ten: hoTen, vai_tro: vaiTro, exp: Date.now() + 7 * 86400 * 1000 };
+  const user = { id, email, ho_ten: hoTen, vai_tro: finalRole, is_admin: isAdmin, exp: Date.now() + 7 * 86400 * 1000 };
   const token = await kyToken(user, env);
   return Response.json({ ok: true, token, user });
 }
@@ -131,7 +138,9 @@ async function dangNhap(request, env) {
   if (!row || !row.pass_hash || row.pass_hash !== await bamMatKhau(matKhau)) {
     return Response.json({ ok: false, loiNhan: "Sai tài khoản hoặc mật khẩu." }, { status: 401 });
   }
-  const user = { id: row.id, email: row.email, ho_ten: row.ho_ten, vai_tro: row.vai_tro, exp: Date.now() + 7 * 86400 * 1000 };
+  const isAdmin = laAdmin(row.email);
+  const finalRole = isAdmin ? "chu_nha" : row.vai_tro;
+  const user = { id: row.id, email: row.email, ho_ten: row.ho_ten, vai_tro: finalRole, is_admin: isAdmin, exp: Date.now() + 7 * 86400 * 1000 };
   const token = await kyToken(user, env);
   return Response.json({ ok: true, token, user });
 }
@@ -152,16 +161,21 @@ async function dangNhapGoogle(request, env) {
   }
   const email = (gData.email || "").toLowerCase();
   const hoTen = gData.name || email;
+  const isAdmin = laAdmin(email);
   let row = await env.DANH_SACH_CHO.prepare("SELECT id, email, ho_ten, vai_tro FROM tai_khoan_phong_tro WHERE email = ?").bind(email).first();
   if (!row) {
     const id = "G-" + crypto.randomUUID().slice(0, 8).toUpperCase();
-    const vaiTro = body.vai_tro === "chu_nha" ? "chu_nha" : "khach_thue";
+    const vaiTro = isAdmin ? "chu_nha" : (body.vai_tro === "chu_nha" ? "chu_nha" : "khach_thue");
     await env.DANH_SACH_CHO.prepare(
       "INSERT INTO tai_khoan_phong_tro (id, email, ho_ten, vai_tro, pass_hash) VALUES (?, ?, ?, ?, NULL)"
     ).bind(id, email, hoTen, vaiTro).run();
     row = { id, email, ho_ten: hoTen, vai_tro: vaiTro };
+  } else if (isAdmin && row.vai_tro !== "chu_nha") {
+    await env.DANH_SACH_CHO.prepare("UPDATE tai_khoan_phong_tro SET vai_tro = 'chu_nha' WHERE id = ?").bind(row.id).run();
+    row.vai_tro = "chu_nha";
   }
-  const user = { id: row.id, email: row.email, ho_ten: row.ho_ten, vai_tro: row.vai_tro, exp: Date.now() + 7 * 86400 * 1000 };
+  const finalRole = isAdmin ? "chu_nha" : row.vai_tro;
+  const user = { id: row.id, email: row.email, ho_ten: row.ho_ten, vai_tro: finalRole, is_admin: isAdmin, exp: Date.now() + 7 * 86400 * 1000 };
   const token = await kyToken(user, env);
   return Response.json({ ok: true, token, user });
 }
@@ -179,9 +193,10 @@ async function xuLyPhongTro(request, env, url) {
   await baoDamBangPhongTro(env);
 
   if (request.method === "GET") {
-    const { results } = await env.DANH_SACH_CHO.prepare(
-      "SELECT * FROM phong_tro WHERE owner_id = ? OR LOWER(tenant_email) = ? ORDER BY so_phong ASC"
-    ).bind(user.id, user.email).all();
+    const query = (user.is_admin || laAdmin(user.email))
+      ? env.DANH_SACH_CHO.prepare("SELECT * FROM phong_tro ORDER BY so_phong ASC")
+      : env.DANH_SACH_CHO.prepare("SELECT * FROM phong_tro WHERE owner_id = ? OR LOWER(tenant_email) = ? ORDER BY so_phong ASC").bind(user.id, user.email);
+    const { results } = await query.all();
     return Response.json({ ok: true, rooms: results || [] });
   }
 
@@ -206,7 +221,11 @@ async function xuLyPhongTro(request, env, url) {
   if (request.method === "DELETE") {
     const id = (url.searchParams.get("id") || "").trim();
     if (!id) return Response.json({ ok: false, loiNhan: "Thiếu mã phòng." }, { status: 400 });
-    await env.DANH_SACH_CHO.prepare("DELETE FROM phong_tro WHERE id = ? AND owner_id = ?").bind(id, user.id).run();
+    if (user.is_admin || laAdmin(user.email)) {
+      await env.DANH_SACH_CHO.prepare("DELETE FROM phong_tro WHERE id = ?").bind(id).run();
+    } else {
+      await env.DANH_SACH_CHO.prepare("DELETE FROM phong_tro WHERE id = ? AND owner_id = ?").bind(id, user.id).run();
+    }
     return Response.json({ ok: true });
   }
 
@@ -238,7 +257,7 @@ async function xuLyHopDong(request, env, url) {
     ).bind(id).first();
     if (!row) return Response.json({ ok: false, loiNhan: "Không tìm thấy hợp đồng này." }, { status: 404 });
 
-    const allowed = (row.owner_id === user.id) || (!row.tenant_email) || (row.tenant_email.toLowerCase() === user.email);
+    const allowed = (user.is_admin || laAdmin(user.email)) || (row.owner_id === user.id) || (!row.tenant_email) || (row.tenant_email.toLowerCase() === user.email);
     if (!allowed) {
       return Response.json(
         { ok: false, loiNhan: "Tài khoản của bạn không có quyền xem hợp đồng phòng này." },
@@ -277,7 +296,7 @@ async function xuLyHopDong(request, env, url) {
       );
     }
     if (existing) {
-      const allowed = (existing.owner_id === user.id) || (!existing.tenant_email) || (existing.tenant_email.toLowerCase() === user.email);
+      const allowed = (user.is_admin || laAdmin(user.email)) || (existing.owner_id === user.id) || (!existing.tenant_email) || (existing.tenant_email.toLowerCase() === user.email);
       if (!allowed) {
         return Response.json({ ok: false, loiNhan: "Bạn không có quyền ký hoặc sửa hợp đồng này." }, { status: 403 });
       }
