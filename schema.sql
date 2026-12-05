@@ -14,3 +14,15 @@ CREATE TABLE IF NOT EXISTS danh_sach_cho (
 
 CREATE INDEX IF NOT EXISTS idx_danh_sach_cho_tao_luc ON danh_sach_cho (tao_luc);
 CREATE INDEX IF NOT EXISTS idx_danh_sach_cho_ip ON danh_sach_cho (ip_hash, tao_luc);
+
+-- Bảng Hợp đồng điện tử cho thuê nhà (cả Chủ nhà & Khách thuê cùng xem và ký online).
+CREATE TABLE IF NOT EXISTS hop_dong_thue_nha (
+  id         TEXT PRIMARY KEY,
+  data_json  TEXT NOT NULL,
+  trang_thai TEXT NOT NULL DEFAULT 'cho_khach_ky',
+  sha256     TEXT,
+  tao_luc    TEXT NOT NULL DEFAULT (datetime('now')),
+  cap_nhat   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_hop_dong_tao_luc ON hop_dong_thue_nha (tao_luc);

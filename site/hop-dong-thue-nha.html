@@ -385,10 +385,19 @@
       <h1>Hợp Đồng Thuê Nhà Điện Tử (Phân Vai Chủ Nhà & Khách Thuê)</h1>
     </div>
     <div class="actions">
-      <button class="btn-accent" onclick="sealContract()">Xác Thực & Đóng Dấu SHA-256</button>
-      <button class="btn-iris" onclick="window.print()">In / Xuất PDF (Khổ A4)</button>
-      <button class="btn-light" onclick="downloadSignedHtml()">Tải Bản Hợp Đồng HTML</button>
+      <button class="btn-iris" onclick="saveOnline()">Lưu Online & Lấy Link Gửi Khách</button>
+      <button class="btn-accent" onclick="sealContract()">Hoàn Tất & Đóng Dấu SHA-256</button>
+      <button class="btn-light" onclick="window.print()">In / Xuất PDF (A4)</button>
+      <button class="btn-light" onclick="downloadSignedHtml()">Tải HTML</button>
     </div>
+  </div>
+  <div id="onlineBanner" style="display:none;background:#ecfdf5;border-bottom:1.5px solid #059669;padding:10px 24px;font-size:13px;color:#065f46;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+    <div>
+      <strong id="onlineStatusTitle">Hợp đồng đã lưu online!</strong>
+      <span id="onlineStatusDesc">Gửi link này cho Khách Thuê để xem thông tin Chủ Nhà, chụp CCCD và ký online:</span>
+      <code id="shareUrlText" style="background:#fff;padding:3px 8px;border-radius:4px;border:1px solid #a7f3d0;margin-left:6px;font-weight:700;"></code>
+    </div>
+    <button class="btn-accent btn-sm" onclick="copyShareLink()">Copy Link Gửi 2 Bên</button>
   </div>
 
   <div class="layout">
@@ -835,6 +844,147 @@
       document.getElementById('previewSig' + side).innerHTML = '<span style="color:#9ca3af;font-size:12px;">[Chưa ký]</span>';
     }
 
+    let currentContractId = new URLSearchParams(window.location.search).get('id') || '';
+    let isLocked = false;
+
+    const fieldKeys = [
+      'so_hd','noi_ky','ngay_ky','tu_ngay','a_ten','a_cccd','a_ngaycap','a_noicap','a_sdt','a_email','a_diachi',
+      'b_ten','b_cccd','b_ngaycap','b_noicap','b_sdt','b_email','b_diachi',
+      'nha_diachi','nha_dt','muc_dich','thoi_han','gia_thue','tien_coc','ky_tt','bank','dien_nuoc','bao_truoc'
+    ];
+
+    function collectPayload() {
+      const fields = {};
+      fieldKeys.forEach(k => {
+        const el = document.getElementById('in_' + k);
+        if (el) fields[k] = el.value;
+      });
+      const sigImgA = sigState.A.drawn ? document.getElementById('sigA').toDataURL() : null;
+      const sigImgB = sigState.B.drawn ? document.getElementById('sigB').toDataURL() : null;
+      return {
+        fields,
+        assets,
+        cccdImages,
+        sigA: { drawn: sigState.A.drawn, time: sigState.A.time, img: sigImgA },
+        sigB: { drawn: sigState.B.drawn, time: sigState.B.time, img: sigImgB }
+      };
+    }
+
+    function applyPayload(data) {
+      if (!data) return;
+      if (data.fields) {
+        fieldKeys.forEach(k => {
+          const el = document.getElementById('in_' + k);
+          if (el && data.fields[k] !== undefined) el.value = data.fields[k];
+        });
+      }
+      if (Array.isArray(data.assets)) {
+        assets = data.assets;
+        renderAssetInputs();
+        renderAssetsTable();
+      }
+      if (data.cccdImages) {
+        if (data.cccdImages.front) setCccdImage('front', data.cccdImages.front);
+        if (data.cccdImages.back) setCccdImage('back', data.cccdImages.back);
+      }
+      ['A', 'B'].forEach(side => {
+        const s = data['sig' + side];
+        if (s && s.drawn && s.img) {
+          sigState[side] = { drawn: true, time: s.time || '' };
+          document.getElementById('time' + side).textContent = 'Đã ký: ' + (s.time || '');
+          document.getElementById('sigTimeOut' + side).textContent = 'Ký điện tử lúc: ' + (s.time || '');
+          document.getElementById('previewSig' + side).innerHTML = `<img src="${s.img}" alt="Chữ ký ${side}" />`;
+          const img = new Image();
+          img.onload = () => {
+            const c = document.getElementById('sig' + side);
+            c.getContext('2d').drawImage(img, 0, 0);
+          };
+          img.src = s.img;
+        }
+      });
+      render();
+    }
+
+    function showShareBanner(id, status, sha256) {
+      currentContractId = id;
+      const shareUrl = `${window.location.origin}${window.location.pathname}?id=${encodeURIComponent(id)}`;
+      window.history.replaceState({}, '', `?id=${encodeURIComponent(id)}`);
+      const banner = document.getElementById('onlineBanner');
+      banner.style.display = 'flex';
+      document.getElementById('shareUrlText').textContent = shareUrl;
+      if (status === 'da_niemphong') {
+        document.getElementById('onlineStatusTitle').textContent = `Hợp đồng ${id} đã hoàn tất & niêm phong online! `;
+        document.getElementById('onlineStatusDesc').textContent = 'Cả Chủ nhà & Khách thuê đều xem được bản chính thức tại link:';
+        if (sha256) {
+          document.getElementById('ecertBox').classList.remove('warn');
+          document.getElementById('sealStatus').textContent = 'Đã niêm phong trực tuyến trên hệ thống Bravinall (không thể chỉnh sửa).';
+          document.getElementById('sealHash').textContent = `SHA-256: ${sha256}`;
+        }
+        lockEditing();
+      } else {
+        document.getElementById('onlineStatusTitle').textContent = `Đã lưu online (${id})! `;
+        document.getElementById('onlineStatusDesc').textContent = 'Gửi link này cho Khách Thuê để xem & ký:';
+      }
+    }
+
+    function lockEditing() {
+      isLocked = true;
+      document.querySelectorAll('.editor-panel input, .editor-panel button').forEach(el => {
+        if (!el.classList.contains('role-tab')) el.disabled = true;
+      });
+    }
+
+    function copyShareLink() {
+      const url = document.getElementById('shareUrlText').textContent;
+      navigator.clipboard.writeText(url).then(() => alert('Đã copy link hợp đồng online:\n' + url));
+    }
+
+    async function saveOnline(sha256 = null) {
+      if (isLocked) { alert('Hợp đồng đã niêm phong, không thể sửa.'); return false; }
+      try {
+        const res = await fetch('/api/hop-dong', {
+          method: currentContractId ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: currentContractId || undefined,
+            trang_thai: sha256 ? 'da_niemphong' : 'cho_khach_ky',
+            sha256,
+            data: collectPayload()
+          })
+        });
+        const out = await res.json();
+        if (!res.ok || !out.ok) {
+          alert(out.loiNhan || 'Không lưu được hợp đồng online.');
+          return false;
+        }
+        showShareBanner(out.id, out.trang_thai, out.sha256);
+        if (!sha256) alert(`Đã lưu hợp đồng online (Mã: ${out.id}).\nBạn hãy copy link trên thanh màu xanh để gửi cho Khách Thuê!`);
+        return true;
+      } catch (e) {
+        alert('Không kết nối được máy chủ Bravinall để lưu online (hãy chắc chắn trang đang chạy trên Cloudflare Worker đã bật D1).');
+        return false;
+      }
+    }
+
+    async function loadFromUrl() {
+      if (!currentContractId) return;
+      try {
+        const res = await fetch('/api/hop-dong?id=' + encodeURIComponent(currentContractId));
+        const out = await res.json();
+        if (!res.ok || !out.ok) {
+          alert(out.loiNhan || 'Không tải được hợp đồng từ máy chủ.');
+          return;
+        }
+        applyPayload(out.data);
+        showShareBanner(out.id, out.trang_thai, out.sha256);
+        if (out.trang_thai !== 'da_niemphong' && out.data?.sigA?.drawn && !out.data?.sigB?.drawn) {
+          switchRole('tenant');
+        }
+      } catch (e) {
+        console.warn('Offline/local mode:', e);
+      }
+    }
+
     async function sealContract() {
       const missing = [];
       if (!cccdImages.front) missing.push('Ảnh CCCD mặt trước (Bên B)');
@@ -854,10 +1004,11 @@
       const payload = document.getElementById('contractPaper').innerText + '|' + cccdImages.front.slice(0, 120) + '|' + cccdImages.back.slice(0, 120);
       const msgUint8 = new TextEncoder().encode(payload);
       const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
-      const hashHex = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+      const hashHex = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
       const now = new Date().toLocaleString('vi-VN');
       document.getElementById('sealStatus').textContent = `Đã xác thực toàn vẹn dữ liệu (kèm ảnh CCCD 2 mặt & chữ ký 2 bên) lúc ${now}.`;
-      document.getElementById('sealHash').textContent = `SHA-256: ${hashHex.toUpperCase()}`;
+      document.getElementById('sealHash').textContent = `SHA-256: ${hashHex}`;
+      await saveOnline(hashHex);
     }
 
     function downloadSignedHtml() {
@@ -875,6 +1026,7 @@
     render();
     initCanvas('A');
     initCanvas('B');
+    loadFromUrl();
   </script>
 </body>
 </html>

@@ -11,9 +11,87 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/api/dang-ky") return dangKy(request, env);
+    if (url.pathname === "/api/hop-dong") return xuLyHopDong(request, env, url);
     return env.ASSETS.fetch(request);
   },
 };
+
+async function xuLyHopDong(request, env, url) {
+  if (!env.DANH_SACH_CHO) {
+    return Response.json(
+      { ok: false, loiNhan: "Cơ sở dữ liệu D1 chưa được bật trên Cloudflare Worker." },
+      { status: 503 }
+    );
+  }
+
+  // Bảo đảm bảng tồn tại (an toàn nếu chưa chạy schema.sql thủ công).
+  await env.DANH_SACH_CHO.prepare(
+    `CREATE TABLE IF NOT EXISTS hop_dong_thue_nha (
+      id TEXT PRIMARY KEY,
+      data_json TEXT NOT NULL,
+      trang_thai TEXT NOT NULL DEFAULT 'cho_khach_ky',
+      sha256 TEXT,
+      tao_luc TEXT NOT NULL DEFAULT (datetime('now')),
+      cap_nhat TEXT NOT NULL DEFAULT (datetime('now'))
+    )`
+  ).run();
+
+  if (request.method === "GET") {
+    const id = (url.searchParams.get("id") || "").trim();
+    if (!id) return Response.json({ ok: false, loiNhan: "Thiếu mã hợp đồng." }, { status: 400 });
+    const row = await env.DANH_SACH_CHO.prepare(
+      "SELECT id, data_json, trang_thai, sha256, tao_luc, cap_nhat FROM hop_dong_thue_nha WHERE id = ?"
+    ).bind(id).first();
+    if (!row) return Response.json({ ok: false, loiNhan: "Không tìm thấy hợp đồng này." }, { status: 404 });
+    return Response.json({
+      ok: true,
+      id: row.id,
+      data: JSON.parse(row.data_json),
+      trang_thai: row.trang_thai,
+      sha256: row.sha256,
+      tao_luc: row.tao_luc,
+      cap_nhat: row.cap_nhat
+    });
+  }
+
+  if (request.method === "POST" || request.method === "PUT") {
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return Response.json({ ok: false, loiNhan: "Dữ liệu JSON không hợp lệ." }, { status: 400 });
+    }
+    const id = (body.id || url.searchParams.get("id") || ("HD-" + crypto.randomUUID().slice(0, 8).toUpperCase())).trim();
+    const existing = await env.DANH_SACH_CHO.prepare(
+      "SELECT trang_thai FROM hop_dong_thue_nha WHERE id = ?"
+    ).bind(id).first();
+
+    if (existing && existing.trang_thai === "da_niemphong") {
+      return Response.json(
+        { ok: false, loiNhan: "Hợp đồng này đã được niêm phong SHA-256, không thể chỉnh sửa." },
+        { status: 409 }
+      );
+    }
+
+    const trangThai = body.sha256 ? "da_niemphong" : (body.trang_thai || "cho_khach_ky");
+    const dataJson = JSON.stringify(body.data || {});
+    const sha256 = body.sha256 || null;
+
+    if (existing) {
+      await env.DANH_SACH_CHO.prepare(
+        "UPDATE hop_dong_thue_nha SET data_json = ?, trang_thai = ?, sha256 = ?, cap_nhat = datetime('now') WHERE id = ?"
+      ).bind(dataJson, trangThai, sha256, id).run();
+    } else {
+      await env.DANH_SACH_CHO.prepare(
+        "INSERT INTO hop_dong_thue_nha (id, data_json, trang_thai, sha256) VALUES (?, ?, ?, ?)"
+      ).bind(id, dataJson, trangThai, sha256).run();
+    }
+
+    return Response.json({ ok: true, id, trang_thai: trangThai, sha256 });
+  }
+
+  return Response.json({ ok: false, loiNhan: "Phương thức không được hỗ trợ." }, { status: 405 });
+}
 
 async function dangKy(request, env) {
   const muonHtml = (request.headers.get("accept") || "").includes("text/html");
