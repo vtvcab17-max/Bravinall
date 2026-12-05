@@ -430,34 +430,37 @@
           <div class="field"><label>Ngày lập hợp đồng</label><input id="in_ngay_ky" type="date" oninput="render()" /></div>
           <div class="field"><label>Ngày bắt đầu thuê</label><input id="in_tu_ngay" type="date" oninput="render()" /></div>
         </div>
-        <div class="field"><label>Địa chỉ nhà / căn hộ cho thuê <span class="req">*</span></label><input id="in_nha_diachi" value="Căn hộ 1205, Tòa S1, Khu đô thị M, Nam Từ Liêm, Hà Nội" oninput="render()" /></div>
+        <div class="field"><label>Địa chỉ nhà / căn hộ cho thuê <span class="req">*</span></label><input id="in_nha_diachi" value="Số 10B, ngách 8/138 Lê Quang Đạo, Từ Liêm, Hà Nội" oninput="render()" /></div>
         <div class="grid-2">
-          <div class="field"><label>Diện tích (m²)</label><input id="in_nha_dt" value="75" oninput="render()" /></div>
+          <div class="field"><label>Diện tích (m²)</label><input id="in_nha_dt" value="" placeholder="VD: 30" oninput="render()" /></div>
           <div class="field"><label>Thời hạn thuê (tháng)</label><input id="in_thoi_han" value="12" oninput="render()" /></div>
         </div>
         <div class="grid-2">
-          <div class="field"><label>Giá thuê / tháng (VNĐ) <span class="req">*</span></label><input id="in_gia_thue" value="12.000.000" oninput="render()" /></div>
-          <div class="field"><label>Tiền đặt cọc (VNĐ) <span class="req">*</span></label><input id="in_tien_coc" value="12.000.000" oninput="render()" /></div>
+          <div class="field"><label>Giá thuê / tháng (VNĐ) <span class="req">*</span></label><input id="in_gia_thue" value="" placeholder="VD: 4.500.000" oninput="render()" /></div>
+          <div class="field"><label>Tiền đặt cọc (VNĐ) <span class="req">*</span></label><input id="in_tien_coc" value="" placeholder="VD: 4.500.000" oninput="render()" /></div>
         </div>
         <div class="grid-2">
-          <div class="field"><label>Kỳ thanh toán</label><input id="in_ky_tt" value="03 tháng/lần (từ ngày 01–05)" oninput="render()" /></div>
+          <div class="field"><label>Kỳ thanh toán</label><input id="in_ky_tt" value="01 tháng/lần (từ ngày 01–05)" oninput="render()" /></div>
           <div class="field"><label>Báo trước khi chấm dứt</label><input id="in_bao_truoc" value="30 ngày" oninput="render()" /></div>
         </div>
-        <div class="field"><label>Tài khoản ngân hàng nhận tiền (Bên A)</label><input id="in_bank" value="STK: 1903xxxxxxx - Techcombank - Chủ TK: Nguyễn Văn A" oninput="render()" /></div>
-        <div class="field"><label>Đơn giá Điện / Nước / Dịch vụ</label><input id="in_dien_nuoc" value="Theo hóa đơn nhà nước; Phí quản lý & Internet Bên B tự thanh toán" oninput="render()" /></div>
+        <div class="field"><label>Tài khoản ngân hàng nhận tiền (Bên A)</label><input id="in_bank" value="Chủ TK: Phạm Việt Hà" placeholder="Nhập STK - Ngân hàng - Chủ TK" oninput="render()" /></div>
+        <div class="field"><label>Đơn giá Điện / Nước / Dịch vụ</label><input id="in_dien_nuoc" value="Theo thỏa thuận thực tế giữa hai bên" oninput="render()" /></div>
 
         <h2>2. Thông tin Chủ Nhà (Bên A)</h2>
-        <div class="field"><label>Họ và tên Chủ Nhà <span class="req">*</span></label><input id="in_a_ten" value="Nguyễn Văn A" oninput="render()" /></div>
         <div class="grid-2">
-          <div class="field"><label>Số CCCD <span class="req">*</span></label><input id="in_a_cccd" value="001085001234" oninput="render()" /></div>
-          <div class="field"><label>Ngày cấp</label><input id="in_a_ngaycap" value="15/08/2021" oninput="render()" /></div>
+          <div class="field"><label>Họ và tên Chủ Nhà <span class="req">*</span></label><input id="in_a_ten" value="Phạm Việt Hà" oninput="render()" /></div>
+          <div class="field"><label>Ngày sinh</label><input id="in_a_ngaysinh" value="13/02/2000" oninput="render()" /></div>
         </div>
-        <div class="field"><label>Nơi cấp</label><input id="in_a_noicap" value="Cục CS QLHC về TTXH" oninput="render()" /></div>
         <div class="grid-2">
-          <div class="field"><label>Số điện thoại <span class="req">*</span></label><input id="in_a_sdt" value="0912 345 678" oninput="render()" /></div>
-          <div class="field"><label>Email nhận thông báo</label><input id="in_a_email" value="chunya@example.com" oninput="render()" /></div>
+          <div class="field"><label>Số CCCD <span class="req">*</span></label><input id="in_a_cccd" value="037200000029" oninput="render()" /></div>
+          <div class="field"><label>Ngày cấp</label><input id="in_a_ngaycap" value="" placeholder="dd/mm/yyyy" oninput="render()" /></div>
         </div>
-        <div class="field"><label>Địa chỉ thường trú</label><input id="in_a_diachi" value="Số 12, Phố ABC, Quận Cầu Giấy, Hà Nội" oninput="render()" /></div>
+        <div class="field"><label>Nơi cấp</label><input id="in_a_noicap" value="Bộ Công an" oninput="render()" /></div>
+        <div class="grid-2">
+          <div class="field"><label>Số điện thoại <span class="req">*</span></label><input id="in_a_sdt" value="0971114291" oninput="render()" /></div>
+          <div class="field"><label>Email nhận thông báo</label><input id="in_a_email" value="vtvcab17@gmail.com" oninput="render()" /></div>
+        </div>
+        <div class="field"><label>Địa chỉ thường trú</label><input id="in_a_diachi" value="Số 10B, ngách 8/138 Lê Quang Đạo, Từ Liêm, Hà Nội" oninput="render()" /></div>
 
         <h2>3. Tài sản bàn giao (Phụ lục 01)</h2>
         <div id="asset_inputs"></div>
@@ -478,18 +481,18 @@
         <span class="role-badge badge-tenant">Dành cho Khách Thuê (Bên B) điền</span>
 
         <h2>1. Thông tin Khách Thuê (Bên B)</h2>
-        <div class="field"><label>Họ và tên Khách Thuê <span class="req">*</span></label><input id="in_b_ten" placeholder="Nhập họ tên theo CCCD" value="Trần Thị B" oninput="render()" /></div>
+        <div class="field"><label>Họ và tên Khách Thuê <span class="req">*</span></label><input id="in_b_ten" placeholder="Nhập họ tên theo CCCD" value="" oninput="render()" /></div>
         <div class="grid-2">
-          <div class="field"><label>Số CCCD <span class="req">*</span></label><input id="in_b_cccd" value="001195005678" oninput="render()" /></div>
-          <div class="field"><label>Ngày cấp <span class="req">*</span></label><input id="in_b_ngaycap" value="20/10/2022" oninput="render()" /></div>
+          <div class="field"><label>Số CCCD <span class="req">*</span></label><input id="in_b_cccd" placeholder="Nhập 12 số CCCD" value="" oninput="render()" /></div>
+          <div class="field"><label>Ngày cấp <span class="req">*</span></label><input id="in_b_ngaycap" placeholder="dd/mm/yyyy" value="" oninput="render()" /></div>
         </div>
         <div class="field"><label>Nơi cấp</label><input id="in_b_noicap" value="Cục CS QLHC về TTXH" oninput="render()" /></div>
         <div class="grid-2">
-          <div class="field"><label>Số điện thoại <span class="req">*</span></label><input id="in_b_sdt" value="0988 765 432" oninput="render()" /></div>
-          <div class="field"><label>Email nhận hợp đồng</label><input id="in_b_email" value="nguoithue@example.com" oninput="render()" /></div>
+          <div class="field"><label>Số điện thoại <span class="req">*</span></label><input id="in_b_sdt" placeholder="Nhập SĐT liên hệ" value="" oninput="render()" /></div>
+          <div class="field"><label>Email nhận hợp đồng</label><input id="in_b_email" placeholder="email@gmail.com" value="" oninput="render()" /></div>
         </div>
-        <div class="field"><label>Địa chỉ thường trú (trên CCCD) <span class="req">*</span></label><input id="in_b_diachi" value="Phường XYZ, Quận Nam Từ Liêm, Hà Nội" oninput="render()" /></div>
-        <div class="field"><label>Mục đích thuê & Số người ở</label><input id="in_muc_dich" value="Để ở (tối đa 03 người)" oninput="render()" /></div>
+        <div class="field"><label>Địa chỉ thường trú (trên CCCD) <span class="req">*</span></label><input id="in_b_diachi" placeholder="Nhập địa chỉ thường trú trên CCCD" value="" oninput="render()" /></div>
+        <div class="field"><label>Mục đích thuê & Số người ở</label><input id="in_muc_dich" value="Để ở" placeholder="VD: Để ở (02 người)" oninput="render()" /></div>
 
         <h2>2. Chụp ảnh CCCD Khách Thuê <span class="req">* (Bắt buộc)</span></h2>
         <div class="cccd-box">
@@ -545,8 +548,8 @@
       <p>Hôm nay, ngày <span class="val" id="out_ngay_ky"></span>, tại <span class="val" id="out_noi_ky"></span>, chúng tôi gồm có:</p>
 
       <h3>BÊN CHO THUÊ — CHỦ NHÀ (GỌI TẮT LÀ BÊN A):</h3>
-      <p>Ông/Bà: <span class="val" id="out_a_ten"></span> &nbsp;|&nbsp; SĐT: <span class="val" id="out_a_sdt"></span> &nbsp;|&nbsp; Email: <span class="val" id="out_a_email"></span></p>
-      <p>Số CCCD: <span class="val" id="out_a_cccd"></span> &nbsp;|&nbsp; Ngày cấp: <span class="val" id="out_a_ngaycap"></span> &nbsp;|&nbsp; Nơi cấp: <span class="val" id="out_a_noicap"></span></p>
+      <p>Ông/Bà: <span class="val" id="out_a_ten"></span> &nbsp;|&nbsp; Ngày sinh: <span class="val" id="out_a_ngaysinh"></span> &nbsp;|&nbsp; SĐT: <span class="val" id="out_a_sdt"></span></p>
+      <p>Email: <span class="val" id="out_a_email"></span> &nbsp;|&nbsp; Số CCCD: <span class="val" id="out_a_cccd"></span> &nbsp;|&nbsp; Ngày cấp: <span class="val" id="out_a_ngaycap"></span> &nbsp;|&nbsp; Nơi cấp: <span class="val" id="out_a_noicap"></span></p>
       <p>Địa chỉ thường trú: <span class="val" id="out_a_diachi"></span></p>
 
       <h3>BÊN THUÊ — KHÁCH THUÊ (GỌI TẮT LÀ BÊN B):</h3>
@@ -737,7 +740,7 @@
 
     function render() {
       const map = [
-        'so_hd','noi_ky','a_ten','a_cccd','a_ngaycap','a_noicap','a_sdt','a_email','a_diachi',
+        'so_hd','noi_ky','a_ten','a_ngaysinh','a_cccd','a_ngaycap','a_noicap','a_sdt','a_email','a_diachi',
         'b_ten','b_cccd','b_ngaycap','b_noicap','b_sdt','b_email','b_diachi',
         'nha_diachi','nha_dt','muc_dich','thoi_han','gia_thue','tien_coc','ky_tt','bank','dien_nuoc','bao_truoc'
       ];
@@ -978,7 +981,7 @@
     }
 
     const fieldKeys = [
-      'so_phong','so_hd','noi_ky','ngay_ky','tu_ngay','a_ten','a_cccd','a_ngaycap','a_noicap','a_sdt','a_email','a_diachi',
+      'so_phong','so_hd','noi_ky','ngay_ky','tu_ngay','a_ten','a_ngaysinh','a_cccd','a_ngaycap','a_noicap','a_sdt','a_email','a_diachi',
       'b_ten','b_cccd','b_ngaycap','b_noicap','b_sdt','b_email','b_diachi',
       'nha_diachi','nha_dt','muc_dich','thoi_han','gia_thue','tien_coc','ky_tt','bank','dien_nuoc','bao_truoc'
     ];
