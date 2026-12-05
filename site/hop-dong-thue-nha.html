@@ -374,7 +374,14 @@
       margin-top: 4px;
     }
 
+    #mobileStepBar { display: none; }
+    @media screen and (max-width: 900px) {
+      #mobileStepBar { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; padding: 0 16px calc(12px + env(safe-area-inset-bottom)); }
+      #mobileStepBar button { width: 100%; padding: 14px; font-size: 16px; box-shadow: 0 4px 18px rgba(0,0,0,0.35); }
+      body { padding-bottom: 84px; }
+    }
     @media print {
+      #mobileStepBar { display: none !important; }
       #pickerBar { display: none !important; }
       body { background: #fff; }
       .topbar, .editor-panel, .cam-modal { display: none !important; }
@@ -563,6 +570,7 @@
           </div>
         </div>
       </div>
+      <button type="button" class="btn-iris step-mirror" id="btnStepInline" onclick="runMainStep()" style="display:none;width:100%;padding:14px;font-size:16px;margin-top:12px;"></button>
     </div>
 
     <!-- BẢN XEM TRƯỚC HỢP ĐỒNG A4 -->
@@ -675,10 +683,14 @@
 
       <div class="ecert-box" id="ecertBox">
         <strong>CHỨNG THỰC TOÀN VẸN THÔNG ĐIỆP DỮ LIỆU (E-CONTRACT SEAL)</strong>
-        <div id="sealStatus">Trạng thái: Chờ đủ chữ ký 2 bên + 2 ảnh CCCD, sau đó bấm "Xác Thực & Đóng Dấu SHA-256".</div>
+        <div id="sealStatus">Trạng thái: Chờ đủ chữ ký 2 bên + 2 ảnh CCCD, Khách thuê điền và ký trước, Chủ nhà ký sau thì hệ thống tự đóng dấu SHA-256.</div>
         <div class="ecert-hash" id="sealHash">SHA-256: Chưa tạo</div>
       </div>
     </div>
+  </div>
+
+  <div id="mobileStepBar">
+    <button type="button" class="btn-iris step-mirror" id="btnStepMobile" onclick="runMainStep()" style="display:none;"></button>
   </div>
 
   <!-- KHÓA ĐĂNG NHẬP BẮT BUỘC (KHÁCH CHỈ ĐĂNG NHẬP GMAIL, ADMIN CÓ THÊM MẬT KHẨU RIÊNG) -->
@@ -1293,12 +1305,32 @@
           wfBadge.textContent = readyA ? 'Đang chờ khách điền & ký' : 'Đang nhập thông tin';
         }
       } else {
-        btnComplete.textContent = signedB ? 'Cập Nhật & Ký Lại' : 'Hoàn Tất & Ký (Khách Thuê)';
+        btnComplete.textContent = signedB ? 'Lưu Lại & Ký' : 'Lưu & Ký (Khách Thuê)';
         btnComplete.disabled = !readyA;
         wfBadge.textContent = !currentContractId ? 'Hãy mở đúng link Chủ nhà gửi'
           : !readyA ? 'Chờ Chủ nhà hoàn tất điều khoản'
           : signedB ? 'Đã gửi — chờ Chủ nhà ký' : 'Điền, chụp CCCD, vẽ chữ ký rồi bấm một lần';
       }
+      mirrorStepButtons();
+    }
+
+    // Nút ở dưới ô ký và ở đáy màn hình điện thoại luôn đi theo nút chính trên đầu trang.
+    function activeStepButton() {
+      return ['btnSignStep', 'btnCompleteStep'].map(id => document.getElementById(id)).find(b => b.style.display !== 'none');
+    }
+
+    function runMainStep() {
+      activeStepButton()?.click();
+    }
+
+    function mirrorStepButtons() {
+      const main = activeStepButton();
+      document.querySelectorAll('.step-mirror').forEach(b => {
+        b.style.display = main ? 'block' : 'none';
+        if (!main) return;
+        b.textContent = main.disabled ? document.getElementById('wfLockBadge').textContent : main.textContent;
+        b.disabled = main.disabled;
+      });
     }
 
     async function completeMySection() {
@@ -1312,7 +1344,7 @@
         if (!cccdImages.back) missing.push('Ảnh CCCD mặt sau');
         if (!sigState.B.drawn) missing.push('Chữ ký (vẽ vào ô "Khách Thuê ký điện tử")');
         if (missing.length > 0) {
-          alert('Khách thuê vui lòng bổ sung trước khi bấm Hoàn Tất & Ký:\n- ' + missing.join('\n- '));
+          alert('Khách thuê vui lòng bổ sung trước khi bấm Lưu & Ký:\n- ' + missing.join('\n- '));
           return;
         }
       }
