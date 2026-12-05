@@ -1,7 +1,12 @@
 {
   "name": "bravinall",
   "compatibility_date": "2025-10-01",
+  "main": "./src/worker.js",
   "assets": {
-    "directory": "./site"
+    "directory": "./site",
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "GOOGLE_CLIENT_ID": "48256280382-is1snfnq4ctptpeuc2igav6ub563881p.apps.googleusercontent.com"
   }
 }
