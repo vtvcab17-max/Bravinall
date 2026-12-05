@@ -495,6 +495,14 @@
         <div class="field"><label>Địa chỉ thường trú (trên CCCD) <span class="req">*</span></label><input id="in_b_diachi" placeholder="Nhập địa chỉ thường trú trên CCCD" value="" oninput="render()" /></div>
         <div class="field"><label>Mục đích thuê & Số người ở</label><input id="in_muc_dich" value="Để ở" placeholder="VD: Để ở (02 người)" oninput="render()" /></div>
 
+        <div style="margin:10px 0 12px;padding:10px;border:1px dashed #8b5cf6;border-radius:8px;background:#fff;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="font-size:12.5px;color:#5b21b6;">Người ở cùng (nếu phòng từ 2 người trở lên)</strong>
+            <button type="button" class="btn-iris btn-sm" onclick="addCoTenantRow()">+ Thêm người</button>
+          </div>
+          <div id="co_tenant_inputs"></div>
+        </div>
+
         <h2>2. Chụp ảnh CCCD Khách Thuê <span class="req">* (Bắt buộc)</span></h2>
         <div class="cccd-box">
           <strong style="font-size:12.5px;">Ảnh CCCD Mặt Trước <span style="color:#dc2626;">*</span></strong>
@@ -557,6 +565,7 @@
       <p>Ông/Bà: <span class="val" id="out_b_ten"></span> &nbsp;|&nbsp; SĐT: <span class="val" id="out_b_sdt"></span> &nbsp;|&nbsp; Email: <span class="val" id="out_b_email"></span></p>
       <p>Số CCCD: <span class="val" id="out_b_cccd"></span> &nbsp;|&nbsp; Ngày cấp: <span class="val" id="out_b_ngaycap"></span> &nbsp;|&nbsp; Nơi cấp: <span class="val" id="out_b_noicap"></span></p>
       <p>Địa chỉ thường trú: <span class="val" id="out_b_diachi"></span></p>
+      <div id="out_co_tenants"></div>
 
       <p>Hai bên thống nhất giao kết Hợp đồng điện tử cho thuê nhà ở với các điều khoản sau:</p>
 
@@ -688,6 +697,45 @@
       document.getElementById('tab_' + role).classList.add('active');
       document.getElementById('sec_landlord').style.display = (role === 'all' || role === 'landlord') ? 'block' : 'none';
       document.getElementById('sec_tenant').style.display = (role === 'all' || role === 'tenant') ? 'block' : 'none';
+    }
+
+    let coTenants = [];
+
+    function renderCoTenantInputs() {
+      const wrap = document.getElementById('co_tenant_inputs');
+      if (!wrap) return;
+      wrap.innerHTML = '';
+      if (!coTenants.length) {
+        wrap.innerHTML = '<div style="font-size:12px;color:#64748b;">Chưa có người ở cùng. Bấm "+ Thêm người" nếu ở từ 2 người.</div>';
+        return;
+      }
+      coTenants.forEach((p, idx) => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,0.9fr) auto;gap:5px;margin-bottom:6px;';
+        row.innerHTML = `
+          <input style="min-width:0;" value="${p.name || ''}" oninput="coTenants[${idx}].name=this.value;renderCoTenantsDoc();" placeholder="Họ tên người ${idx + 2}" />
+          <input style="min-width:0;" value="${p.cccd || ''}" oninput="coTenants[${idx}].cccd=this.value;renderCoTenantsDoc();" placeholder="Số CCCD" />
+          <input style="min-width:0;" value="${p.sdt || ''}" oninput="coTenants[${idx}].sdt=this.value;renderCoTenantsDoc();" placeholder="SĐT" />
+          <button type="button" class="btn-warn btn-sm" onclick="coTenants.splice(${idx},1);renderCoTenantInputs();renderCoTenantsDoc();">X</button>
+        `;
+        wrap.appendChild(row);
+      });
+    }
+
+    function addCoTenantRow() {
+      coTenants.push({ name: '', cccd: '', sdt: '' });
+      renderCoTenantInputs();
+      renderCoTenantsDoc();
+    }
+
+    function renderCoTenantsDoc() {
+      const el = document.getElementById('out_co_tenants');
+      if (!el) return;
+      const valid = coTenants.filter(p => (p.name || '').trim() || (p.cccd || '').trim());
+      if (!valid.length) { el.innerHTML = ''; return; }
+      el.innerHTML = valid.map((p, i) => `
+        <p><strong>Người ở cùng ${i + 1}:</strong> <span class="val">${p.name || '...'}</span> &nbsp;|&nbsp; Số CCCD: <span class="val">${p.cccd || '...'}</span> &nbsp;|&nbsp; SĐT: <span class="val">${p.sdt || '...'}</span></p>
+      `).join('');
     }
 
     let assets = [
@@ -992,6 +1040,7 @@
       return {
         fields,
         assets,
+        coTenants,
         cccdImages,
         sigA: { drawn: sigState.A.drawn, time: sigState.A.time, img: sigImgA },
         sigB: { drawn: sigState.B.drawn, time: sigState.B.time, img: sigImgB },
@@ -1001,6 +1050,11 @@
 
     function applyPayload(data) {
       if (!data) return;
+      if (Array.isArray(data.coTenants)) {
+        coTenants = data.coTenants;
+        renderCoTenantInputs();
+        renderCoTenantsDoc();
+      }
       if (data.workflow) {
         workflowState = {
           readyA: Boolean(data.workflow.readyA),
@@ -1303,6 +1357,8 @@
 
     renderAssetInputs();
     renderAssetsTable();
+    renderCoTenantInputs();
+    renderCoTenantsDoc();
     render();
     initCanvas('A');
     initCanvas('B');

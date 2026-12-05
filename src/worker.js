@@ -380,6 +380,7 @@ async function xuLyHopDong(request, env, url) {
       mergedData = {
         fields: safeFields,
         assets: prev.assets || [],
+        coTenants: Array.isArray(mergedData.coTenants) ? mergedData.coTenants : (prev.coTenants || []),
         cccdImages: mergedData.cccdImages || prev.cccdImages || { front: null, back: null },
         sigA: prev.sigA || { drawn: false, time: "", img: null },
         sigB: mergedData.sigB || prev.sigB || { drawn: false, time: "", img: null },
