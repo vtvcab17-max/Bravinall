@@ -90,11 +90,19 @@ async function baoDamBangPhongTro(env) {
       tong_tien INTEGER NOT NULL,
       chi_tiet_json TEXT NOT NULL,
       anh_cong_to TEXT,
+      anh_hoa_don TEXT,
+      ngay_chup TEXT,
+      ghi_chu_chup TEXT,
+      drive_url TEXT,
       trang_thai TEXT NOT NULL DEFAULT 'chua_thanh_toan',
       nguoi_gui TEXT,
       tao_luc TEXT NOT NULL DEFAULT (datetime('now'))
     )`)
   ]);
+  // Tự nâng cấp cột mới an toàn nếu bảng hoa_don_phong_tro đã tồn tại trước đó
+  for (const col of ["anh_hoa_don TEXT", "ngay_chup TEXT", "ghi_chu_chup TEXT", "drive_url TEXT"]) {
+    try { await env.DANH_SACH_CHO.prepare(`ALTER TABLE hoa_don_phong_tro ADD COLUMN ${col}`).run(); } catch {}
+  }
 }
 
 async function bamMatKhau(matKhau) {
@@ -489,9 +497,41 @@ async function xuLyHoaDon(request, env, url) {
   if (request.method === "POST") {
     const body = await request.json().catch(() => ({}));
     const id = "BILL-" + (body.so_phong || "P") + "-" + crypto.randomUUID().slice(0, 6).toUpperCase();
+    const ngayChup = String(body.ngay_chup || new Date().toISOString().slice(0, 16).replace("T", " "));
+    const ghiChuChup = String(body.ghi_chu_chup || "");
+    let driveUrl = null;
+
+    // Tự động đẩy ảnh công tơ + ảnh hóa đơn về Google Drive (nếu đã gắn DRIVE_WEBHOOK_URL)
+    if (env.DRIVE_WEBHOOK_URL) {
+      try {
+        const dResp = await fetch(env.DRIVE_WEBHOOK_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id,
+            so_phong: String(body.so_phong || ""),
+            nguoi_thue: String(body.nguoi_thue || ""),
+            ky_thu: String(body.ky_thu || ""),
+            ngay_chup: ngayChup,
+            ghi_chu_chup: ghiChuChup,
+            chi_so_cu: Number(body.chi_so_cu || 0),
+            chi_so_moi: Number(body.chi_so_moi || 0),
+            kwh: Number(body.kwh || 0),
+            tong_tien: Number(body.tong_tien || 0),
+            anh_cong_to: body.anh_cong_to || null,
+            anh_hoa_don: body.anh_hoa_don || null
+          })
+        });
+        if (dResp.ok) {
+          const dJson = await dResp.json().catch(() => ({}));
+          if (dJson.folderUrl || dJson.url) driveUrl = dJson.folderUrl || dJson.url;
+        }
+      } catch {}
+    }
+
     await env.DANH_SACH_CHO.prepare(
-      `INSERT INTO hoa_don_phong_tro (id, so_phong, nguoi_thue, ky_thu, chi_so_cu, chi_so_moi, kwh, tong_tien, chi_tiet_json, anh_cong_to, trang_thai, nguoi_gui)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'chua_thanh_toan', ?)`
+      `INSERT INTO hoa_don_phong_tro (id, so_phong, nguoi_thue, ky_thu, chi_so_cu, chi_so_moi, kwh, tong_tien, chi_tiet_json, anh_cong_to, anh_hoa_don, ngay_chup, ghi_chu_chup, drive_url, trang_thai, nguoi_gui)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'chua_thanh_toan', ?)`
     ).bind(
       id,
       String(body.so_phong || ""),
@@ -503,9 +543,13 @@ async function xuLyHoaDon(request, env, url) {
       Number(body.tong_tien || 0),
       JSON.stringify(body.chi_tiet || []),
       body.anh_cong_to || null,
+      body.anh_hoa_don || null,
+      ngayChup,
+      ghiChuChup,
+      driveUrl,
       user.email
     ).run();
-    return Response.json({ ok: true, id });
+    return Response.json({ ok: true, id, drive_url: driveUrl });
   }
 
   if (request.method === "PUT") {
@@ -521,6 +565,15 @@ async function xuLyHoaDon(request, env, url) {
 }
 
 const DEFAULT_ROOM_PROFILES = {
+  "202": {
+    so_phong: "202", tenant: "Hoàng Thùy Ngân", rent: 2000000, elecRate: 4000, lastElec: 2566,
+    fixed: [
+      { name: "Mạng WiFi", sub: "Cố định", amt: 80000, bg: "linear-gradient(135deg,#6366f1,#4f46e5)" },
+      { name: "Nước", sub: "Cố định", amt: 50000, bg: "linear-gradient(135deg,#0ea5e9,#0284c7)" },
+      { name: "Dọn WC", sub: "Cố định", amt: 200000, bg: "linear-gradient(135deg,#a855f7,#7c3aed)" },
+      { name: "Rác", sub: "Cố định", amt: 50000, bg: "linear-gradient(135deg,#22c55e,#16a34a)" }
+    ]
+  },
   "301": {
     so_phong: "301", tenant: "Thùy Linh", rent: 2200000, elecRate: 4000, lastElec: 0,
     fixed: [

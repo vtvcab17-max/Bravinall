@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Chụp Công Tơ & Tính Hóa Đơn Tự Động — Bravinall</title>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
   <style>
     :root {
       --bg: #0b0d14;
@@ -295,6 +296,11 @@
         <div class="field"><label>Hạn thanh toán</label><input id="inDue" value="10/12" oninput="recalc()" /></div>
       </div>
 
+      <div class="grid-2">
+        <div class="field"><label>Ngày chụp công tơ</label><input id="inPhotoDate" type="date" /></div>
+        <div class="field"><label>Ghi chú ảnh chụp</label><input id="inPhotoNote" placeholder="VD: Chụp sáng 05/12" /></div>
+      </div>
+
       <div class="field" style="display:flex;align-items:center;gap:8px;">
         <input id="chkSkipRent" type="checkbox" style="width:auto;" onchange="recalc()" />
         <label for="chkSkipRent" style="margin:0;cursor:pointer;">Tháng đầu đã trừ cọc (tiền nhà = 0đ, chỉ tính dịch vụ + điện)</label>
@@ -551,23 +557,48 @@
       };
     }
 
+    async function captureInvoiceImage() {
+      if (typeof html2canvas !== 'function') return null;
+      try {
+        const canvas = await html2canvas(document.getElementById('invoiceCard'), {
+          backgroundColor: '#0d1018',
+          scale: 1.5,
+          useCORS: true,
+          allowTaint: false
+        });
+        return canvas.toDataURL('image/jpeg', 0.86);
+      } catch {
+        return null;
+      }
+    }
+
     async function submitBillOnline() {
       if (!token) {
-        alert('Vui lòng đăng nhập tại mục Quản Lý Phòng Trọ trước khi gửi hóa đơn online!');
+        alert('Vui lòng đăng nhập tại mục Phòng trước khi gửi hóa đơn online!');
         window.location.href = '/quan-ly-phong-tro.html';
         return;
       }
       if (!meterDataUrl) {
         if (!confirm('Bạn chưa chụp ảnh công tơ điện. Vẫn muốn gửi hóa đơn?')) return;
       }
+      const ngayChup = document.getElementById('inPhotoDate').value || new Date().toISOString().slice(0, 10);
+      const ghiChuChup = document.getElementById('inPhotoNote').value.trim() || `Chụp ngày ${ngayChup}`;
+      const anhHoaDon = await captureInvoiceImage();
+
       const res = await fetch('/api/hoa-don', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-        body: JSON.stringify({ ...lastComputed, anh_cong_to: meterDataUrl })
+        body: JSON.stringify({
+          ...lastComputed,
+          ngay_chup: ngayChup,
+          ghi_chu_chup: ghiChuChup,
+          anh_cong_to: meterDataUrl,
+          anh_hoa_don: anhHoaDon
+        })
       });
       const out = await res.json();
       if (!res.ok || !out.ok) return alert(out.loiNhan || 'Không lưu được hóa đơn online.');
-      alert(`Đã gửi & lưu hóa đơn ${out.id} thành công!`);
+      alert(`Đã lưu hóa đơn ${out.id} (kèm ảnh công tơ + ảnh hóa đơn${out.drive_url ? ' + đã đồng bộ Google Drive' : ''})!`);
       loadHistory();
     }
 
@@ -596,21 +627,28 @@
       }
       grid.innerHTML = bills.map(b => {
         const paid = b.trang_thai === 'da_thanh_toan';
+        const photoDate = b.ngay_chup || (b.tao_luc || '').slice(0, 10);
         return `
           <div class="bill-item">
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <strong>Phòng ${b.so_phong} · ${b.nguoi_thue || ''}</strong>
               <span class="${paid ? 'badge-paid' : 'badge-unpaid'}">${paid ? 'Đã đóng' : 'Chưa đóng'}</span>
             </div>
-            <div style="font-size:12px;color:#94a3b8;margin-top:4px;">${b.ky_thu} · Điện: ${b.chi_so_cu} → ${b.chi_so_moi} (${b.kwh} kWh)</div>
+            <div style="font-size:12px;color:#94a3b8;margin-top:4px;">${b.ky_thu} · Ngày chụp: <strong>${photoDate}</strong></div>
+            <div style="font-size:12px;color:#cbd5e1;margin-top:2px;">Điện: ${b.chi_so_cu} → ${b.chi_so_moi} (${b.kwh} kWh)${b.ghi_chu_chup ? ` · ${b.ghi_chu_chup}` : ''}</div>
             <div style="font-size:19px;font-weight:800;color:#7dd3fc;margin-top:4px;">${fmtVnd(b.tong_tien)}đ</div>
-            ${b.anh_cong_to ? `<img src="${b.anh_cong_to}" alt="Ảnh công tơ Phòng ${b.so_phong}" />` : ''}
-            ${isAdm ? `<button class="btn-accent" style="width:100%;margin-top:6px;padding:7px;" onclick="togglePaid('${b.id}','${paid ? 'chua_thanh_toan' : 'da_thanh_toan'}')">${paid ? 'Chuyển sang Chưa đóng' : 'Xác nhận Đã đóng'}</button>` : ''}
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
+              ${b.anh_cong_to ? `<div><div style="font-size:11px;color:#94a3b8;">Ảnh công tơ (${photoDate})</div><img src="${b.anh_cong_to}" alt="Công tơ P${b.so_phong}" /><a download="CongTo_P${b.so_phong}_${photoDate}.jpg" href="${b.anh_cong_to}" style="font-size:11px;color:#a78bfa;text-decoration:none;">Tải ảnh công tơ</a></div>` : ''}
+              ${b.anh_hoa_don ? `<div><div style="font-size:11px;color:#94a3b8;">Ảnh hóa đơn</div><img src="${b.anh_hoa_don}" alt="Hóa đơn P${b.so_phong}" /><a download="HoaDon_P${b.so_phong}_${photoDate}.jpg" href="${b.anh_hoa_don}" style="font-size:11px;color:#a78bfa;text-decoration:none;">Tải ảnh hóa đơn</a></div>` : ''}
+            </div>
+            ${b.drive_url ? `<a href="${b.drive_url}" target="_blank" style="display:inline-block;margin-top:6px;font-size:12px;color:#F2C14E;font-weight:600;text-decoration:none;">Mở thư mục trên Google Drive →</a>` : ''}
+            ${isAdm ? `<button class="btn-accent" style="width:100%;margin-top:8px;padding:7px;" onclick="togglePaid('${b.id}','${paid ? 'chua_thanh_toan' : 'da_thanh_toan'}')">${paid ? 'Chuyển sang Chưa đóng' : 'Xác nhận Đã đóng'}</button>` : ''}
           </div>
         `;
       }).join('');
     }
 
+    document.getElementById('inPhotoDate').value = new Date().toISOString().slice(0, 10);
     initAllowedRooms();
   </script>
 </body>
