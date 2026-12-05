@@ -456,13 +456,17 @@ async function docAnhCongTo(request, env) {
   try {
     const [meta, b64] = dataUrl.split(",");
     const mimeType = (meta.match(/data:(.*?);base64/) || [])[1] || "image/jpeg";
+    const endpoint = apiKey.startsWith("AQ.")
+      ? `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`
+      : `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
     const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      endpoint,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           contents: [{
+            role: "user",
             parts: [
               { text: "Đọc chỉ số điện kWh trên ảnh công tơ điện Việt Nam này. Nếu là công tơ cơ có chữ số cuối màu đỏ (số thập phân/lẻ) thì BỎ số màu đỏ đó, chỉ lấy phần số nguyên kWh. Trả về đúng 1 số nguyên duy nhất, không thêm chữ gì khác." },
               { inline_data: { mime_type: mimeType, data: b64 } }
