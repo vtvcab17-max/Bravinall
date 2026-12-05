@@ -1086,6 +1086,9 @@
         const out = await res.json();
         if (!res.ok || !out.ok) {
           alert(out.loiNhan || 'Không lưu được hợp đồng online.');
+          if (out.existing_id) {
+            window.location.href = '/hop-dong-thue-nha.html?id=' + encodeURIComponent(out.existing_id);
+          }
           return false;
         }
         showShareBanner(out.id, out.trang_thai, out.sha256);

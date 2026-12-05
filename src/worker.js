@@ -289,6 +289,14 @@ async function xuLyHopDong(request, env, url) {
   await baoDamBangPhongTro(env);
 
   if (request.method === "GET") {
+    const isAdmin = Boolean(user.is_admin || laAdmin(user.email));
+    if (url.searchParams.get("list") === "1") {
+      const q = isAdmin
+        ? env.DANH_SACH_CHO.prepare("SELECT id, so_phong, tenant_email, trang_thai, sha256, tao_luc, cap_nhat FROM hop_dong_thue_nha ORDER BY cap_nhat DESC")
+        : env.DANH_SACH_CHO.prepare("SELECT id, so_phong, tenant_email, trang_thai, sha256, tao_luc, cap_nhat FROM hop_dong_thue_nha WHERE LOWER(tenant_email) = ? LIMIT 1").bind(user.email);
+      const { results } = await q.all();
+      return Response.json({ ok: true, contracts: results || [] });
+    }
     const id = (url.searchParams.get("id") || "").trim();
     if (!id) return Response.json({ ok: false, loiNhan: "Thiếu mã hợp đồng." }, { status: 400 });
     const row = await env.DANH_SACH_CHO.prepare(
@@ -296,7 +304,7 @@ async function xuLyHopDong(request, env, url) {
     ).bind(id).first();
     if (!row) return Response.json({ ok: false, loiNhan: "Không tìm thấy hợp đồng này." }, { status: 404 });
 
-    const allowed = (user.is_admin || laAdmin(user.email)) || (row.owner_id === user.id) || (!row.tenant_email) || (row.tenant_email.toLowerCase() === user.email);
+    const allowed = isAdmin || (row.owner_id === user.id) || (!row.tenant_email) || (row.tenant_email.toLowerCase() === user.email);
     if (!allowed) {
       return Response.json(
         { ok: false, loiNhan: "Tài khoản của bạn không có quyền xem hợp đồng phòng này." },
@@ -329,9 +337,20 @@ async function xuLyHopDong(request, env, url) {
     ).bind(id).first();
 
     const isAdmin = Boolean(user.is_admin || laAdmin(user.email));
-    if (!existing && !isAdmin) {
-      return Response.json({ ok: false, loiNhan: "Chỉ Admin (Chủ nhà) mới được tạo hợp đồng mới." }, { status: 403 });
+
+    // Quy tắc bắt buộc: mỗi Khách thuê chỉ được có DUY NHẤT 1 hợp đồng.
+    if (!isAdmin) {
+      const otherContract = await env.DANH_SACH_CHO.prepare(
+        "SELECT id FROM hop_dong_thue_nha WHERE LOWER(tenant_email) = ? AND id != ? LIMIT 1"
+      ).bind(user.email, id).first();
+      if (otherContract) {
+        return Response.json(
+          { ok: false, existing_id: otherContract.id, loiNhan: `Mỗi khách thuê chỉ được có duy nhất 1 hợp đồng. Tài khoản của bạn đã có hợp đồng mã ${otherContract.id}.` },
+          { status: 409 }
+        );
+      }
     }
+
     if (existing && existing.trang_thai === "da_niemphong") {
       return Response.json(
         { ok: false, loiNhan: "Hợp đồng này đã được niêm phong SHA-256, không thể chỉnh sửa." },
@@ -363,8 +382,10 @@ async function xuLyHopDong(request, env, url) {
       };
     }
 
-    const soPhong = isAdmin ? (body.so_phong || mergedData?.fields?.so_phong || "").trim() : (existing?.so_phong || "");
-    const tenantEmail = (body.tenant_email || mergedData?.fields?.b_email || "").trim().toLowerCase();
+    const soPhong = isAdmin ? (body.so_phong || mergedData?.fields?.so_phong || "").trim() : (existing?.so_phong || mergedData?.fields?.so_phong || "");
+    const tenantEmail = isAdmin
+      ? (body.tenant_email || mergedData?.fields?.b_email || "").trim().toLowerCase()
+      : user.email;
     const trangThai = body.sha256 ? "da_niemphong" : (body.trang_thai || "cho_khach_ky");
     const dataJson = JSON.stringify(mergedData);
     const sha256 = body.sha256 || null;
