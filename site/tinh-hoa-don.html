@@ -311,8 +311,15 @@
 
       <div class="glass-box" id="outItemsList"></div>
 
-      <div style="text-align:center;font-size:12px;color:#cbd5e1;margin-top:8px;">
-        Chủ nhà: <strong>Phạm Việt Hà</strong> · SĐT/Zalo: <strong>0971114291</strong> · Số 10B ngách 8/138 Lê Quang Đạo, Từ Liêm, Hà Nội
+      <div class="glass-box" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between;">
+        <div style="flex:1;min-width:200px;">
+          <div style="font-size:11px;letter-spacing:0.06em;color:#F2C14E;font-weight:700;text-transform:uppercase;">Quét VietQR thanh toán nhanh</div>
+          <div style="font-size:14px;font-weight:800;margin-top:4px;">TPBank · 0381 6518 301</div>
+          <div style="font-size:13px;color:#e2e8f0;">Chủ TK: <strong>PHAM VIET HA</strong></div>
+          <div style="font-size:11.5px;color:#94a3b8;margin-top:4px;" id="outQrMemo">Nội dung CK: Tien phong 301</div>
+          <div style="font-size:11.5px;color:#94a3b8;margin-top:2px;">SĐT/Zalo: 0971114291 · 10B ngách 8/138 Lê Quang Đạo</div>
+        </div>
+        <img id="outVietQr" src="/assets/qr-tpbank-phamvietha.jpg" onerror="this.src='/assets/qr-tpbank-phamvietha.jpg'" alt="VietQR TPBank PHAM VIET HA" style="width:136px;height:136px;object-fit:contain;border-radius:12px;background:#fff;padding:4px;" />
       </div>
     </div>
   </div>
@@ -465,6 +472,13 @@
       document.getElementById('outMeterRange').textContent = `${oldVal} → ${newVal}`;
       document.getElementById('outKwh').textContent = `${kwh} kWh`;
       document.getElementById('outDue').textContent = document.getElementById('inDue').value;
+
+      const memo = `Tien phong ${code} ${document.getElementById('inPeriod').value}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
+      document.getElementById('outQrMemo').textContent = `Nội dung CK: ${memo}`;
+      const qrImg = document.getElementById('outVietQr');
+      if (qrImg) {
+        qrImg.src = `https://img.vietqr.io/image/TPB-03816518301-qr_only.png?amount=${total}&addInfo=${encodeURIComponent(memo)}&accountName=PHAM%20VIET%20HA`;
+      }
 
       document.getElementById('outItemsList').innerHTML = items.map(it => `
         <div class="item-row">
