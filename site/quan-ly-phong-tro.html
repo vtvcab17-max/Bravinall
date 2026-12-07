@@ -362,20 +362,21 @@
         </div>
       </div>
 
-      <!-- THÊM PHÒNG (ADMIN) -->
+      <!-- THÊM / SỬA PHÒNG (ADMIN) -->
       <div class="glass-card" id="createRoomCard">
         <div class="sec-head">
           <h2 class="sec-title">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
-            Thêm phòng mới
+            <span id="roomFormTitle">Thêm phòng mới</span>
           </h2>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnCancelEditRoom" style="display:none;" onclick="cancelEditRoom()">Hủy sửa</button>
         </div>
         <div class="grid-form">
           <div class="field" style="margin:0;"><label>Số phòng</label><input id="rmNum" placeholder="301" /></div>
           <div class="field" style="margin:0;"><label>Địa chỉ</label><input id="rmAddr" value="10B ngách 8/138 Lê Quang Đạo, Từ Liêm, HN" /></div>
           <div class="field" style="margin:0;"><label>Giá / tháng</label><input id="rmPrice" placeholder="2.200.000" /></div>
           <div class="field" style="margin:0;"><label>Gmail khách</label><input id="rmTenant" placeholder="khach@gmail.com" /></div>
-          <button class="btn btn-primary" onclick="createRoom()">
+          <button type="button" class="btn btn-primary" id="btnSaveRoom" onclick="createRoom()">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             Thêm
           </button>
@@ -413,6 +414,9 @@
   <script>
     let token = localStorage.getItem('bravinall_pt_token') || '';
     let currentUser = JSON.parse(localStorage.getItem('bravinall_pt_user') || 'null');
+    let editingRoomId = '';
+    let lastRoomsList = [];
+    let googleInited = false;
 
     function isAdmUser() {
       return Boolean(currentUser && (currentUser.is_admin || ['vtvcab17@gmail.com', 'admin'].includes((currentUser.email || '').toLowerCase())));
@@ -445,93 +449,144 @@
       localStorage.removeItem('bravinall_pt_token');
       localStorage.removeItem('bravinall_pt_user');
       renderApp();
+      initGoogle();
     }
 
     async function initGoogle() {
+      if (googleInited) return;
+      const wrap = document.getElementById('googleBtnWrap');
       try {
         const res = await fetch('/api/auth/config');
         const cfg = await res.json();
-        if (cfg.googleClientId && window.google?.accounts?.id) {
-          google.accounts.id.initialize({
-            client_id: cfg.googleClientId,
-            callback: async (resp) => {
-              const r = await fetch('/api/auth/google', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id_token: resp.credential })
-              });
-              const out = await r.json();
-              if (out.ok) saveSession(out.token, out.user);
-              else alert(out.loiNhan || 'Đăng nhập Gmail thất bại.');
-            }
-          });
-          google.accounts.id.renderButton(document.getElementById('googleBtnWrap'), { theme: 'filled_black', size: 'large', width: 320, shape: 'pill' });
+        if (!cfg.googleClientId) {
+          if (wrap) wrap.innerHTML = '<span style="font-size:12px;color:#94a3b8;">(Chưa cấu hình GOOGLE_CLIENT_ID trên Worker)</span>';
+          return;
         }
-      } catch {}
+        let tries = 0;
+        const waitAndRender = () => {
+          if (window.google?.accounts?.id) {
+            googleInited = true;
+            google.accounts.id.initialize({
+              client_id: cfg.googleClientId,
+              callback: async (resp) => {
+                const r = await fetch('/api/auth/google', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ id_token: resp.credential })
+                });
+                const out = await r.json();
+                if (out.ok) saveSession(out.token, out.user);
+                else alert(out.loiNhan || 'Đăng nhập Gmail thất bại.');
+              }
+            });
+            if (wrap) {
+              wrap.innerHTML = '';
+              google.accounts.id.renderButton(wrap, { theme: 'filled_black', size: 'large', width: 320, shape: 'pill' });
+            }
+          } else if (tries < 55) {
+            tries++;
+            setTimeout(waitAndRender, 150);
+          } else if (wrap) {
+            wrap.innerHTML = '<span style="font-size:12px;color:#fda4af;">Không tải được thư viện Google Sign-In. Vui lòng tắt chặn script hoặc tải lại trang.</span>';
+          }
+        };
+        waitAndRender();
+      } catch {
+        if (wrap) wrap.innerHTML = '<span style="font-size:12px;color:#fda4af;">Lỗi kết nối cấu hình Google Sign-In.</span>';
+      }
+    }
+
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    function normRoom(s) {
+      return String(s || '').trim().replace(/^(phòng|phong|p)\s*[-:.]?\s*/i, '').trim().toLowerCase();
     }
 
     async function loadRooms() {
-      const res = await fetch('/api/phong-tro', { headers: { Authorization: 'Bearer ' + token } });
+      const res = await fetch('/api/phong-tro', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
       if (res.status === 401) return logout();
       const out = await res.json();
       const rooms = out.rooms || [];
+      lastRoomsList = rooms;
       document.getElementById('stRooms').textContent = rooms.length;
       const grid = document.getElementById('roomsGrid');
-      // Phòng chưa gắn mã: tự khớp hợp đồng theo số phòng (chỉ khi số phòng không trùng).
-      if (isAdmUser()) {
-        try {
-          const rc = await fetch('/api/hop-dong?list=1', { headers: { Authorization: 'Bearer ' + token } });
-          const contracts = rc.ok ? (await rc.json()).contracts || [] : [];
+
+      let contracts = null;
+      try {
+        const rc = await fetch('/api/hop-dong?list=1', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
+        if (rc.ok) {
+          contracts = (await rc.json()).contracts || [];
           rooms.forEach(r => {
-            if (r.hop_dong_id || rooms.filter(x => x.so_phong === r.so_phong).length !== 1) return;
-            const c = contracts.find(x => String(x.so_phong).trim() === String(r.so_phong).trim());
+            let c = r.hop_dong_id ? contracts.find(x => x.id === r.hop_dong_id) : null;
+            if (!c) {
+              const rNorm = normRoom(r.so_phong);
+              if (rNorm && rooms.filter(x => normRoom(x.so_phong) === rNorm).length === 1) {
+                c = contracts.find(x => normRoom(x.so_phong) === rNorm) || null;
+              }
+            }
             if (!c) return;
             r.hop_dong_id = c.id;
-            r.trang_thai = c.trang_thai === 'da_niemphong' ? 'dang_thue' : 'cho_khach_ky';
+            r.trang_thai = (c.trang_thai === 'da_niemphong' || (c.signed_a && c.signed_b)) ? 'dang_thue' : 'cho_khach_ky';
             r.tenant_email = c.tenant_email || r.tenant_email;
+            r._contract = c;
           });
-        } catch {}
-      }
+        }
+      } catch {}
+
       if (!rooms.length) {
         grid.innerHTML = '<p style="color:#94a3b8;font-size:13.5px;">Chưa có phòng nào.</p>';
       } else {
         const adm = isAdmUser();
         grid.innerHTML = rooms.map((r, i) => {
+          const c = r._contract;
           const badgeCls = r.trang_thai === 'dang_thue' ? 'b-thue' : (r.trang_thai === 'cho_khach_ky' ? 'b-cho' : 'b-trong');
-          const badgeTxt = r.trang_thai === 'dang_thue' ? 'Đã khóa' : (r.trang_thai === 'cho_khach_ky' ? 'Chờ ký' : 'Trống');
+          let badgeTxt = r.trang_thai === 'dang_thue' ? 'Đã khóa' : (r.trang_thai === 'cho_khach_ky' ? 'HĐ dở / Chờ ký' : 'Trống');
+          if (c) {
+            if (c.trang_thai === 'da_niemphong' || (c.signed_a && c.signed_b)) badgeTxt = 'Đã khóa 2 bên';
+            else if (c.trang_thai === 'da_ky_chu_nha' || c.signed_a) badgeTxt = 'Chủ nhà đã ký';
+            else if (c.trang_thai === 'da_ky_khach' || c.signed_b) badgeTxt = 'Khách đã ký';
+            else badgeTxt = c.tenant_touched ? 'HĐ dở (Đang điền)' : 'HĐ dở';
+          }
           const hdUrl = `/hop-dong-thue-nha.html?phong_id=${encodeURIComponent(r.id)}&phong=${encodeURIComponent(r.so_phong)}` + (r.hop_dong_id ? `&id=${encodeURIComponent(r.hop_dong_id)}` : '');
+          const actionBtn = r.hop_dong_id
+            ? `<a class="btn btn-primary btn-sm" style="flex:1;" href="${hdUrl}">${adm ? 'Mở HĐ' : 'Mở HĐ & Ký'}</a>`
+            : adm
+              ? `<a class="btn btn-primary btn-sm" style="flex:1;" href="${hdUrl}">Tạo HĐ</a>`
+              : `<button class="btn btn-ghost btn-sm" style="flex:1;opacity:0.65;cursor:default;" disabled>Chờ Chủ nhà tạo HĐ</button>`;
           return `
             <div class="item-card" style="animation-delay:${i * 45}ms;">
               <div>
                 <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <span class="room-num">Phòng ${r.so_phong}</span>
+                  <span class="room-num">Phòng ${esc(r.so_phong)}</span>
                   <span class="badge ${badgeCls}">${badgeTxt}</span>
                 </div>
-                <div class="price-tag" style="margin-top:6px;">${r.gia_thue}đ / tháng</div>
+                <div class="price-tag" style="margin-top:6px;">${esc(r.gia_thue)}đ / tháng</div>
                 <div class="meta-line">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                  ${r.tenant_email || 'Chưa gán Gmail'}
+                  ${esc(r.tenant_email || 'Chưa gán Gmail')}
                 </div>
               </div>
-              <div style="display:flex;gap:8px;">
-                <a class="btn btn-primary btn-sm" style="flex:1;" href="${hdUrl}">
-                  ${r.hop_dong_id ? 'Mở HĐ' : 'Tạo HĐ'}
-                </a>
-                ${adm ? `<button class="btn btn-rose btn-sm" onclick="deleteRoom('${r.id}')">Xóa</button>` : ''}
+              <div style="display:flex;gap:6px;">
+                ${actionBtn}
+                ${adm ? `<button type="button" class="btn btn-ghost btn-sm" onclick="editRoom('${esc(r.id)}')">Sửa</button>` : ''}
+                ${adm ? `<button type="button" class="btn btn-rose btn-sm" onclick="deleteRoom('${esc(r.id)}')">Xóa</button>` : ''}
               </div>
             </div>
           `;
         }).join('');
       }
-      loadContracts();
+      loadContracts(contracts);
     }
 
-    async function loadContracts() {
-      const res = await fetch('/api/hop-dong?list=1', { headers: { Authorization: 'Bearer ' + token } });
-      if (!res.ok) return;
-      const out = await res.json();
-      const list = out.contracts || [];
-      const sealedCount = list.filter(c => c.trang_thai === 'da_niemphong').length;
+    async function loadContracts(preloaded) {
+      let list = preloaded;
+      if (!Array.isArray(list)) {
+        const res = await fetch('/api/hop-dong?list=1', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
+        if (!res.ok) return;
+        const out = await res.json();
+        list = out.contracts || [];
+      }
+      const sealedCount = list.filter(c => c.trang_thai === 'da_niemphong' || (c.signed_a && c.signed_b)).length;
       document.getElementById('stSealed').textContent = sealedCount;
       document.getElementById('stPending').textContent = list.length - sealedCount;
       document.getElementById('contractsHeading').innerHTML = `
@@ -543,27 +598,79 @@
         grid.innerHTML = '<p style="color:#94a3b8;font-size:13.5px;">Chưa có hợp đồng nào.</p>';
         return;
       }
+      const adm = isAdmUser();
       grid.innerHTML = list.map((c, i) => {
-        const sealed = c.trang_thai === 'da_niemphong';
+        const sealed = c.trang_thai === 'da_niemphong' || (c.signed_a && c.signed_b);
         const badgeCls = sealed ? 'b-thue' : 'b-cho';
-        const badgeTxt = sealed ? 'Đã ký & khóa' : (c.trang_thai === 'cho_2_ben_ky' ? 'Mở nút ký' : 'Chờ khách điền');
+        let badgeTxt = 'HĐ dở (Chờ ký)';
+        if (sealed) badgeTxt = 'Đã ký 2 bên & khóa';
+        else if (c.trang_thai === 'da_ky_chu_nha' || c.signed_a) badgeTxt = 'Chủ nhà đã ký — chờ Khách';
+        else if (c.trang_thai === 'da_ky_khach' || c.signed_b) badgeTxt = 'Khách đã ký — chờ Chủ nhà';
+        else if (c.tenant_touched) badgeTxt = 'HĐ dở (Khách đang điền)';
+        const guestText = c.b_ten
+          ? `${c.b_ten}${c.tenant_email ? ' (' + c.tenant_email + ')' : ''}`
+          : (c.tenant_email || 'Chờ khách mở link');
         return `
           <div class="item-card" style="animation-delay:${i * 45}ms;">
             <div>
-              <div style="display:flex;justify-content:space-between;align-items:center;">
-                <span class="room-num">Phòng ${c.so_phong || '—'}</span>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <span class="room-num">Phòng ${esc(c.so_phong || '—')}</span>
                 <span class="badge ${badgeCls}">${badgeTxt}</span>
               </div>
               <div class="meta-line" style="margin-top:8px;">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
-                ${c.tenant_email || 'Chờ khách mở link'}
+                ${esc(guestText)}
               </div>
-              <div class="meta-line">Mã: <strong>${c.id}</strong></div>
+              <div class="meta-line">Mã: <strong>${esc(c.id)}</strong></div>
             </div>
-            <a class="btn btn-primary btn-sm" href="/hop-dong-thue-nha.html?id=${encodeURIComponent(c.id)}">Xem & Ký</a>
+            <div style="display:flex;gap:6px;">
+              <a class="btn btn-primary btn-sm" style="flex:1;" href="/hop-dong-thue-nha.html?id=${encodeURIComponent(c.id)}">Xem & Ký</a>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="copyContractLink('${esc(c.id)}')">Copy Link</button>
+              ${adm ? `<button type="button" class="btn btn-rose btn-sm" onclick="deleteContract('${esc(c.id)}')">Xóa</button>` : ''}
+            </div>
           </div>
         `;
       }).join('');
+    }
+
+    function copyContractLink(id) {
+      const link = `${window.location.origin}/hop-dong-thue-nha.html?id=${encodeURIComponent(id)}`;
+      navigator.clipboard.writeText(link).then(() => alert('Đã copy link hợp đồng:\n' + link));
+    }
+
+    async function deleteContract(id) {
+      if (!confirm(`Xóa vĩnh viễn hợp đồng ${id}?\n\nNếu đây là hợp đồng test hoặc bản nháp cũ, phòng liên kết sẽ trở về trạng thái Trống.`)) return;
+      const res = await fetch('/api/hop-dong?id=' + encodeURIComponent(id), {
+        method: 'DELETE',
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok || !out.ok) return alert(out.loiNhan || 'Không xóa được hợp đồng.');
+      loadRooms();
+    }
+
+    function editRoom(id) {
+      const r = lastRoomsList.find(x => x.id === id);
+      if (!r) return;
+      editingRoomId = r.id;
+      document.getElementById('rmNum').value = r.so_phong || '';
+      document.getElementById('rmAddr').value = r.ten_nha || '';
+      document.getElementById('rmPrice').value = r.gia_thue || '';
+      document.getElementById('rmTenant').value = r.tenant_email || '';
+      document.getElementById('roomFormTitle').textContent = `Cập nhật Phòng ${r.so_phong}`;
+      document.getElementById('btnSaveRoom').textContent = 'Lưu';
+      document.getElementById('btnCancelEditRoom').style.display = 'inline-flex';
+      document.getElementById('createRoomCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function cancelEditRoom() {
+      editingRoomId = '';
+      document.getElementById('rmNum').value = '';
+      document.getElementById('rmPrice').value = '';
+      document.getElementById('rmTenant').value = '';
+      document.getElementById('roomFormTitle').textContent = 'Thêm phòng mới';
+      document.getElementById('btnSaveRoom').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> Thêm';
+      document.getElementById('btnCancelEditRoom').style.display = 'none';
     }
 
     async function createRoom() {
@@ -574,20 +681,23 @@
       const res = await fetch('/api/phong-tro', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-        body: JSON.stringify({ so_phong, ten_nha, gia_thue, tenant_email })
+        body: JSON.stringify({ id: editingRoomId || undefined, so_phong, ten_nha, gia_thue, tenant_email })
       });
       const out = await res.json();
-      if (!res.ok || !out.ok) return alert(out.loiNhan || 'Không tạo được phòng.');
-      document.getElementById('rmNum').value = '';
+      if (!res.ok || !out.ok) return alert(out.loiNhan || 'Không lưu được phòng.');
+      cancelEditRoom();
       loadRooms();
     }
 
     async function deleteRoom(id) {
       if (!confirm('Xóa phòng này?')) return;
-      await fetch('/api/phong-tro?id=' + encodeURIComponent(id), {
+      const res = await fetch('/api/phong-tro?id=' + encodeURIComponent(id), {
         method: 'DELETE',
         headers: { Authorization: 'Bearer ' + token }
       });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok || !out.ok) return alert(out.loiNhan || 'Không xóa được phòng.');
+      if (editingRoomId === id) cancelEditRoom();
       loadRooms();
     }
 
@@ -610,7 +720,7 @@
       document.getElementById('userBar').style.display = loggedIn ? 'flex' : 'none';
       if (loggedIn) {
         const adm = isAdmUser();
-        document.getElementById('userLabel').innerHTML = `${currentUser.ho_ten} ` + (adm ? '<span class="badge b-cho" style="margin-left:4px;">ADMIN</span>' : '<span class="badge b-trong" style="margin-left:4px;">KHÁCH</span>');
+        document.getElementById('userLabel').innerHTML = `${esc(currentUser.ho_ten)} ` + (adm ? '<span class="badge b-cho" style="margin-left:4px;">ADMIN</span>' : '<span class="badge b-trong" style="margin-left:4px;">KHÁCH</span>');
         document.getElementById('createRoomCard').style.display = adm ? 'block' : 'none';
         document.getElementById('statsRow').style.display = adm ? 'grid' : 'none';
         document.getElementById('btnChangeAdminPass').style.display = adm ? 'inline-flex' : 'none';
@@ -619,6 +729,7 @@
     }
 
     renderApp();
+    initGoogle();
     window.addEventListener('load', initGoogle);
     // Quay lại tab thì tải trạng thái mới nhất.
     document.addEventListener('visibilitychange', () => { if (!document.hidden && token && currentUser) loadRooms(); });

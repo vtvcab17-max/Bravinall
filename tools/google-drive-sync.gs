@@ -20,7 +20,11 @@ function saveBase64Image(folder, dataUrl, fileName) {
 }
 
 function findRoomFolder(root, soPhong) {
-  const prefix = "Phong_" + (soPhong || "Khac");
+  const cleanSoPhong = String(soPhong || "")
+    .trim()
+    .replace(/^(phòng|phong|p)\s*[-:.]?\s*/i, "")
+    .trim();
+  const prefix = "Phong_" + (cleanSoPhong || "Khac");
   const all = root.getFolders();
   while (all.hasNext()) {
     const f = all.next();

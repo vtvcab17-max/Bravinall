@@ -415,17 +415,21 @@
         Tính tiền
       </a>
       <span id="topUserBadge" style="font-size:12px;color:#94a3b8;margin-left:4px;"></span>
+      <button type="button" class="btn-light btn-sm" id="btnTopLogout" onclick="logoutHere()" style="display:none;padding:4px 9px;font-size:11.5px;">Đổi TK</button>
     </div>
     <div class="actions">
-      <button class="btn-iris" id="btnCompleteStep" onclick="completeMySection()">1. Hoàn Tất Phần Của Tôi</button>
-      <button class="btn-accent" id="btnSignStep" onclick="signMySection()" style="display:none;">2. Ký Xác Nhận Hợp Đồng</button>
+      <button class="btn-iris" id="btnCompleteStep" onclick="saveDraftManual()">Lưu Hợp Đồng Dở</button>
+      <button class="btn-accent" id="btnSignStep" onclick="signAndLockMySide()" style="display:none;">Ký & Khóa</button>
       <button class="btn-light" onclick="window.print()">In / Xuất PDF (A4)</button>
       <button class="btn-light" onclick="downloadSignedHtml()">Tải HTML</button>
     </div>
   </div>
   <div id="workflowBar" style="background:#1e293b;color:#f8fafc;padding:8px 24px;font-size:12.5px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;">
-    <div id="wfStepsText">Trạng thái: <strong>Chủ nhà: Chưa hoàn tất</strong> • <strong>Khách thuê: Chưa hoàn tất</strong> → Đợi cả 2 bên Hoàn tất để mở nút Ký.</div>
-    <div id="wfLockBadge" style="font-weight:700;color:#F2C14E;"></div>
+    <div id="wfStepsText">Chủ nhà: Đang soạn (chưa ký) · Khách thuê: Chưa điền</div>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <span id="autoSaveHint" style="font-size:12px;color:#94a3b8;"></span>
+      <span id="wfLockBadge" style="font-weight:700;color:#F2C14E;"></span>
+    </div>
   </div>
   <div id="onlineBanner" style="display:none;background:#ecfdf5;border-bottom:1.5px solid #059669;padding:10px 24px;font-size:13px;color:#065f46;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
     <div>
@@ -439,6 +443,7 @@
   <div id="pickerBar" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 24px;background:#f1f5f9;font-size:13px;color:#0f172a;">
     <label for="contractPicker"><strong>Hợp đồng đang mở:</strong></label>
     <select id="contractPicker" onchange="pickContract(this.value)" style="max-width:100%;padding:5px 8px;"></select>
+    <button type="button" class="btn-warn btn-sm" id="btnDeleteOpenedContract" onclick="deleteCurrentContract()" style="display:none;">Xóa HĐ đang mở</button>
   </div>
 
   <div class="layout">
@@ -456,7 +461,7 @@
 
         <h2>1. Thông tin chung & Nhà cho thuê</h2>
         <div class="grid-2">
-          <div class="field"><label>Số phòng <span class="req">*</span></label><input id="in_so_phong" value="P101" oninput="render()" /></div>
+          <div class="field"><label>Số phòng <span class="req">*</span></label><input id="in_so_phong" value="" placeholder="VD: 202" oninput="render()" /></div>
           <div class="field"><label>Số hợp đồng</label><input id="in_so_hd" value="01/2026/HĐTN-ĐT" oninput="render()" /></div>
         </div>
         <div class="field"><label>Địa điểm ký</label><input id="in_noi_ky" value="Hà Nội" oninput="render()" /></div>
@@ -498,14 +503,17 @@
 
         <h2>3. Tài sản bàn giao (Phụ lục 01)</h2>
         <div id="asset_inputs"></div>
-        <button class="btn-light btn-sm" onclick="addAssetRow()">+ Thêm thiết bị bàn giao</button>
+        <button type="button" class="btn-light btn-sm" onclick="addAssetRow()">+ Thêm thiết bị bàn giao</button>
 
         <h2>4. Chủ Nhà ký điện tử</h2>
         <div class="sig-box">
           <canvas id="sigA" width="360" height="110"></canvas>
-          <div class="sig-controls">
+          <div class="sig-controls" style="flex-wrap:wrap;gap:6px;">
             <span id="timeA">Chưa ký</span>
-            <button class="btn-warn btn-sm" onclick="clearSig('A')">Xóa ký lại</button>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn-warn btn-sm" id="btnClearSigA" onclick="clearSig('A')">Xóa vẽ lại</button>
+              <button type="button" class="btn-accent btn-sm" id="btnSignInlineA" onclick="signAndLockMySide()">Ký & Khóa (Chủ Nhà)</button>
+            </div>
           </div>
         </div>
       </div>
@@ -513,6 +521,7 @@
       <!-- KHU VỰC DÀNH CHO KHÁCH THUÊ (BÊN B) -->
       <div class="role-section role-tenant" id="sec_tenant">
         <span class="role-badge badge-tenant">Dành cho Khách Thuê (Bên B) điền</span>
+        <div id="landlordQuickSummary" style="display:none;margin:6px 0 10px;padding:10px;border-radius:8px;background:#fff;border:1px solid #cbd5e1;font-size:12.5px;color:#334155;"></div>
 
         <h2>1. Thông tin Khách Thuê (Bên B)</h2>
         <div class="field"><label>Họ và tên Khách Thuê <span class="req">*</span></label><input id="in_b_ten" placeholder="Nhập họ tên theo CCCD" value="" oninput="render()" /></div>
@@ -540,7 +549,7 @@
         <div class="cccd-box">
           <strong style="font-size:12.5px;">Ảnh CCCD Mặt Trước <span style="color:#dc2626;">*</span></strong>
           <div class="cccd-actions">
-            <button class="btn-iris btn-sm" onclick="openCamera('front')">Chụp bằng Camera</button>
+            <button type="button" class="btn-iris btn-sm" onclick="openCamera('front')">Chụp bằng Camera</button>
             <label class="btn-light btn-sm" style="cursor:pointer;display:inline-block;">
               Chọn ảnh / Chụp trên ĐT
               <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleCccdUpload(event,'front')" />
@@ -552,7 +561,7 @@
         <div class="cccd-box">
           <strong style="font-size:12.5px;">Ảnh CCCD Mặt Sau <span style="color:#dc2626;">*</span></strong>
           <div class="cccd-actions">
-            <button class="btn-iris btn-sm" onclick="openCamera('back')">Chụp bằng Camera</button>
+            <button type="button" class="btn-iris btn-sm" onclick="openCamera('back')">Chụp bằng Camera</button>
             <label class="btn-light btn-sm" style="cursor:pointer;display:inline-block;">
               Chọn ảnh / Chụp trên ĐT
               <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleCccdUpload(event,'back')" />
@@ -564,9 +573,12 @@
         <h2>3. Khách Thuê ký điện tử</h2>
         <div class="sig-box">
           <canvas id="sigB" width="360" height="110"></canvas>
-          <div class="sig-controls">
+          <div class="sig-controls" style="flex-wrap:wrap;gap:6px;">
             <span id="timeB">Chưa ký</span>
-            <button class="btn-warn btn-sm" onclick="clearSig('B')">Xóa ký lại</button>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn-warn btn-sm" id="btnClearSigB" onclick="clearSig('B')">Xóa vẽ lại</button>
+              <button type="button" class="btn-accent btn-sm" id="btnSignInlineB" onclick="signAndLockMySide()">Ký & Khóa (Khách Thuê)</button>
+            </div>
           </div>
         </div>
       </div>
@@ -681,9 +693,9 @@
         </div>
       </div>
 
-      <div class="ecert-box" id="ecertBox">
+      <div class="ecert-box warn" id="ecertBox">
         <strong>CHỨNG THỰC TOÀN VẸN THÔNG ĐIỆP DỮ LIỆU (E-CONTRACT SEAL)</strong>
-        <div id="sealStatus">Trạng thái: Chờ đủ chữ ký 2 bên + 2 ảnh CCCD, Khách thuê điền và ký trước, Chủ nhà ký sau thì hệ thống tự đóng dấu SHA-256.</div>
+        <div id="sealStatus">Trạng thái: Hợp đồng đang mở — chỉ cần 1 bên bấm Ký & Khóa là chữ ký và phần của bên đó sẽ được ghi lại và khóa vĩnh viễn ngay.</div>
         <div class="ecert-hash" id="sealHash">SHA-256: Chưa tạo</div>
       </div>
     </div>
@@ -731,9 +743,14 @@
     document.getElementById('in_ngay_ky').value = defaultDate;
     document.getElementById('in_tu_ngay').value = defaultDate;
 
+    function normRoom(s) {
+      return String(s || '').trim().replace(/^(phòng|phong|p)\s*[-:.]?\s*/i, '').trim().toLowerCase();
+    }
+
     function switchRole(role) {
       document.querySelectorAll('.role-tab').forEach(b => b.classList.remove('active'));
-      document.getElementById('tab_' + role).classList.add('active');
+      const tab = document.getElementById('tab_' + role);
+      if (tab) tab.classList.add('active');
       document.getElementById('sec_landlord').style.display = (role === 'all' || role === 'landlord') ? 'block' : 'none';
       document.getElementById('sec_tenant').style.display = (role === 'all' || role === 'tenant') ? 'block' : 'none';
     }
@@ -748,6 +765,7 @@
       wrap.innerHTML = '';
       if (!coTenants.length) {
         wrap.innerHTML = '<div style="font-size:12px;color:#64748b;">Chưa có người ở cùng. Bấm "+ Thêm người" nếu phòng ở từ 2 người trở lên.</div>';
+        applyRolePermissions();
         return;
       }
       coTenants.forEach((p, idx) => {
@@ -756,7 +774,7 @@
         card.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <strong style="font-size:12.5px;color:#5b21b6;">Người thứ ${idx + 2} (Ở cùng)</strong>
-            <button type="button" class="btn-warn btn-sm" onclick="coTenants.splice(${idx},1);renderCoTenantInputs();renderCoTenantsDoc();">Xóa</button>
+            <button type="button" class="btn-warn btn-sm" onclick="removeCoTenantRow(${idx})">Xóa</button>
           </div>
           <div class="field"><label>Họ và tên *</label><input value="${esc(p.name)}" oninput="coTenants[${idx}].name=this.value;renderCoTenantsDoc();" placeholder="Nhập họ tên theo CCCD" /></div>
           <div class="grid-2">
@@ -781,6 +799,7 @@
         `;
         wrap.appendChild(card);
       });
+      applyRolePermissions();
     }
 
     function handleCoTenantCccd(event, idx, field) {
@@ -793,6 +812,7 @@
           coTenants[idx][field] = url;
           renderCoTenantInputs();
           renderCoTenantsDoc();
+          markDirtyAndSchedule(150);
         });
         img.src = e.target.result;
       };
@@ -803,6 +823,14 @@
       coTenants.push({ name: '', cccd: '', ngaycap: '', noicap: 'Cục CS QLHC về TTXH', sdt: '', diachi: '', cccdFront: null, cccdBack: null });
       renderCoTenantInputs();
       renderCoTenantsDoc();
+      markDirtyAndSchedule(150);
+    }
+
+    function removeCoTenantRow(idx) {
+      coTenants.splice(idx, 1);
+      renderCoTenantInputs();
+      renderCoTenantsDoc();
+      markDirtyAndSchedule(150);
     }
 
     function renderCoTenantsDoc() {
@@ -849,16 +877,25 @@
           <input style="min-width:0;" value="${esc(item.name)}" oninput="assets[${idx}].name=this.value;renderAssetsTable();" placeholder="Tên thiết bị" />
           <input style="min-width:0;" value="${esc(item.qty)}" oninput="assets[${idx}].qty=this.value;renderAssetsTable();" placeholder="SL" />
           <input style="min-width:0;" value="${esc(item.cond)}" oninput="assets[${idx}].cond=this.value;renderAssetsTable();" placeholder="Tình trạng" />
-          <button class="btn-warn btn-sm" onclick="assets.splice(${idx},1);renderAssetInputs();renderAssetsTable();">X</button>
+          <button type="button" class="btn-warn btn-sm" onclick="removeAssetRow(${idx})">X</button>
         `;
         wrap.appendChild(row);
       });
+      applyRolePermissions();
     }
 
     function addAssetRow() {
       assets.push({ name: "Thiết bị mới", qty: "01", cond: "Tốt" });
       renderAssetInputs();
       renderAssetsTable();
+      markDirtyAndSchedule(150);
+    }
+
+    function removeAssetRow(idx) {
+      assets.splice(idx, 1);
+      renderAssetInputs();
+      renderAssetsTable();
+      markDirtyAndSchedule(150);
     }
 
     function renderAssetsTable() {
@@ -901,7 +938,7 @@
     let activeCamSide = null;
     let camStream = null;
 
-    function setCccdImage(side, dataUrl) {
+    function setCccdImage(side, dataUrl, fromUser = false) {
       cccdImages[side] = dataUrl;
       const thumb = document.getElementById('thumb_' + side);
       thumb.src = dataUrl;
@@ -911,6 +948,21 @@
         <div style="font-size:11.5px;font-weight:700;margin-bottom:4px;">${label}</div>
         <img src="${esc(dataUrl)}" alt="${label}" />
       `;
+      if (fromUser) markDirtyAndSchedule(150);
+    }
+
+    function clearCccdImage(side) {
+      cccdImages[side] = null;
+      const thumb = document.getElementById('thumb_' + side);
+      if (thumb) {
+        thumb.removeAttribute('src');
+        thumb.style.display = 'none';
+      }
+      const docSlot = document.getElementById('doc_cccd_' + side);
+      if (docSlot) {
+        const msg = side === 'front' ? '[Chưa có ảnh CCCD mặt trước]' : '[Chưa có ảnh CCCD mặt sau]';
+        docSlot.innerHTML = `<span style="color:#9ca3af;font-size:12.5px;">${msg}</span>`;
+      }
     }
 
     // Ảnh CCCD tối đa 720 x 960, JPEG 0.72: đủ đọc chữ, nhẹ để vừa một dòng D1.
@@ -933,13 +985,15 @@
       const reader = new FileReader();
       reader.onload = function(e) {
         const img = new Image();
-        img.onload = () => compressDataUrl(img, (url) => setCccdImage(side, url));
+        img.onload = () => compressDataUrl(img, (url) => setCccdImage(side, url, true));
         img.src = e.target.result;
       };
       reader.readAsDataURL(file);
     }
 
     async function openCamera(side) {
+      const caps = getRoleCaps();
+      if (!caps.canEditTenant) return;
       activeCamSide = side;
       document.getElementById('camTitle').textContent = side === 'front' ? 'Chụp CCCD Mặt Trước' : 'Chụp CCCD Mặt Sau';
       try {
@@ -954,7 +1008,7 @@
     function capturePhoto() {
       const video = document.getElementById('camVideo');
       if (!video.videoWidth) return;
-      setCccdImage(activeCamSide, shrinkImage(video, video.videoWidth, video.videoHeight));
+      setCccdImage(activeCamSide, shrinkImage(video, video.videoWidth, video.videoHeight), true);
       closeCamera();
     }
 
@@ -967,7 +1021,7 @@
     }
 
     // Canvas Signature Logic
-    const sigState = { A: { drawn: false, time: '' }, B: { drawn: false, time: '' } };
+    const sigState = { A: { drawn: false, time: '', img: null }, B: { drawn: false, time: '', img: null } };
 
     function initCanvas(side) {
       const canvas = document.getElementById('sig' + side);
@@ -986,17 +1040,34 @@
           y: (clientY - rect.top) * (canvas.height / rect.height)
         };
       }
-      function start(e) { e.preventDefault(); drawing = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); }
-      function move(e) { if (!drawing) return; e.preventDefault(); const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); sigState[side].drawn = true; }
+      function start(e) {
+        const caps = getRoleCaps();
+        if (side === 'A' && !caps.canSignA) return;
+        if (side === 'B' && !caps.canSignB) return;
+        e.preventDefault();
+        drawing = true;
+        const p = getPos(e);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+      }
+      function move(e) {
+        if (!drawing) return;
+        e.preventDefault();
+        const p = getPos(e);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+        sigState[side].drawn = true;
+      }
       function end() {
         if (!drawing) return;
         drawing = false;
         if (sigState[side].drawn) {
-          const now = new Date().toLocaleString('vi-VN');
-          sigState[side].time = now;
-          document.getElementById('time' + side).textContent = 'Đã ký: ' + now;
-          document.getElementById('sigTimeOut' + side).textContent = 'Ký điện tử lúc: ' + now;
-          document.getElementById('previewSig' + side).innerHTML = `<img src="${canvas.toDataURL()}" alt="Chữ ký ${side}" />`;
+          const dataUrl = canvas.toDataURL('image/png');
+          sigState[side].img = dataUrl;
+          sigState[side].time = '';
+          document.getElementById('time' + side).textContent = 'Đã vẽ chữ ký — bấm "Ký & Khóa" để ghi nhận';
+          document.getElementById('sigTimeOut' + side).textContent = '(Chưa bấm Ký & Khóa)';
+          document.getElementById('previewSig' + side).innerHTML = `<img src="${dataUrl}" alt="Chữ ký ${side}" />`;
         }
       }
       canvas.addEventListener('mousedown', start);
@@ -1007,10 +1078,15 @@
       canvas.addEventListener('touchend', end);
     }
 
-    function clearSig(side) {
+    function clearSig(side, force = false) {
+      const caps = getRoleCaps();
+      if (!force) {
+        if (side === 'A' && !caps.canSignA) return;
+        if (side === 'B' && !caps.canSignB) return;
+      }
       const canvas = document.getElementById('sig' + side);
       canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
-      sigState[side] = { drawn: false, time: '' };
+      sigState[side] = { drawn: false, time: '', img: null };
       document.getElementById('time' + side).textContent = 'Chưa ký';
       document.getElementById('sigTimeOut' + side).textContent = '';
       document.getElementById('previewSig' + side).innerHTML = '<span style="color:#9ca3af;font-size:12px;">[Chưa ký]</span>';
@@ -1021,17 +1097,49 @@
     let urlPhongNum = new URLSearchParams(window.location.search).get('phong') || '';
     if (urlPhongNum) document.getElementById('in_so_phong').value = urlPhongNum;
     let isLocked = false;
-    let workflowState = { readyA: false, readyB: false, signedA: false, signedB: false };
+    let workflowState = { readyA: false, readyB: false, tenantTouched: false, signedA: false, signedB: false, signedAtA: '', signedAtB: '' };
     let authToken = localStorage.getItem('bravinall_pt_token') || '';
     let authUser = JSON.parse(localStorage.getItem('bravinall_pt_user') || 'null');
-    let gateMode = 'login';
+    let initialTabSet = false;
+    let googleGateInited = false;
 
-    function setGateMode(mode) {
-      gateMode = mode;
-      document.getElementById('gTabLogin').style.background = mode === 'login' ? '#fff' : 'transparent';
-      document.getElementById('gTabReg').style.background = mode === 'register' ? '#fff' : 'transparent';
-      document.getElementById('gRegOnly').style.display = mode === 'register' ? 'block' : 'none';
-      document.getElementById('gSubmitBtn').textContent = mode === 'register' ? 'Đăng ký & Mở Hợp Đồng' : 'Đăng nhập để mở Hợp Đồng';
+    function lastContractKey() {
+      const email = String(authUser?.email || '').trim().toLowerCase();
+      return email ? 'bravinall_last_hd_' + email : '';
+    }
+
+    function rememberLastContract(id) {
+      const key = lastContractKey();
+      if (key && id) localStorage.setItem(key, id);
+    }
+
+    function logoutHere() {
+      if (autoSaveTimer) {
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = null;
+      }
+      authToken = '';
+      authUser = null;
+      localStorage.removeItem('bravinall_pt_token');
+      localStorage.removeItem('bravinall_pt_user');
+      isLocked = false;
+      currentRev = 0;
+      initialTabSet = false;
+      workflowState = { readyA: false, readyB: false, tenantTouched: false, signedA: false, signedB: false, signedAtA: '', signedAtB: '' };
+      clearSig('A', true);
+      clearSig('B', true);
+      clearCccdImage('front');
+      clearCccdImage('back');
+      coTenants = [];
+      renderCoTenantInputs();
+      renderCoTenantsDoc();
+      const onlineBanner = document.getElementById('onlineBanner');
+      if (onlineBanner) onlineBanner.style.display = 'none';
+      const pickerBar = document.getElementById('pickerBar');
+      if (pickerBar) pickerBar.style.display = 'none';
+      setAutoSaveHint('', '#94a3b8');
+      checkAuthGate();
+      initGateGoogle();
     }
 
     async function submitGateAuth() {
@@ -1048,41 +1156,65 @@
       authUser = out.user;
       localStorage.setItem('bravinall_pt_token', authToken);
       localStorage.setItem('bravinall_pt_user', JSON.stringify(authUser));
+      initialTabSet = false;
       checkAuthGate();
       loadFromUrl();
     }
 
     async function initGateGoogle() {
+      if (googleGateInited) return;
+      const wrap = document.getElementById('gGoogleBtnWrap');
+      if (wrap && !wrap.innerHTML.trim()) {
+        wrap.innerHTML = '<span style="font-size:12px;color:#64748b;">Đang tải nút đăng nhập Gmail...</span>';
+      }
       try {
         const res = await fetch('/api/auth/config');
         const cfg = await res.json();
-        if (cfg.googleClientId && window.google?.accounts?.id) {
-          google.accounts.id.initialize({
-            client_id: cfg.googleClientId,
-            callback: async (resp) => {
-              const r = await fetch('/api/auth/google', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id_token: resp.credential })
-              });
-              const out = await r.json();
-              if (out.ok) {
-                authToken = out.token;
-                authUser = out.user;
-                localStorage.setItem('bravinall_pt_token', authToken);
-                localStorage.setItem('bravinall_pt_user', JSON.stringify(authUser));
-                checkAuthGate();
-                loadFromUrl();
-              } else {
-                alert(out.loiNhan || 'Đăng nhập Google thất bại.');
-              }
-            }
-          });
-          google.accounts.id.renderButton(document.getElementById('gGoogleBtnWrap'), { theme: 'outline', size: 'large', width: 320 });
-        } else {
-          document.getElementById('gGoogleBtnWrap').innerHTML = '<span style="font-size:12px;color:#64748b;">(Cần gắn GOOGLE_CLIENT_ID trong wrangler.jsonc để bật nút Google)</span>';
+        if (!cfg.googleClientId) {
+          if (wrap) wrap.innerHTML = '<span style="font-size:12px;color:#64748b;">(Cần gắn GOOGLE_CLIENT_ID trong wrangler.jsonc để bật nút Google)</span>';
+          return;
         }
-      } catch {}
+        let tries = 0;
+        const waitAndRender = () => {
+          if (window.google?.accounts?.id) {
+            googleGateInited = true;
+            google.accounts.id.initialize({
+              client_id: cfg.googleClientId,
+              callback: async (resp) => {
+                const r = await fetch('/api/auth/google', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ id_token: resp.credential })
+                });
+                const out = await r.json();
+                if (out.ok) {
+                  authToken = out.token;
+                  authUser = out.user;
+                  localStorage.setItem('bravinall_pt_token', authToken);
+                  localStorage.setItem('bravinall_pt_user', JSON.stringify(authUser));
+                  initialTabSet = false;
+                  checkAuthGate();
+                  loadFromUrl();
+                } else {
+                  alert(out.loiNhan || 'Đăng nhập Google thất bại.');
+                }
+              }
+            });
+            if (wrap) {
+              wrap.innerHTML = '';
+              google.accounts.id.renderButton(wrap, { theme: 'outline', size: 'large', width: 320 });
+            }
+          } else if (tries < 55) {
+            tries++;
+            setTimeout(waitAndRender, 150);
+          } else if (wrap) {
+            wrap.innerHTML = '<span style="font-size:12px;color:#dc2626;">Không tải được thư viện Google Sign-In. Vui lòng tắt chặn script hoặc tải lại trang.</span>';
+          }
+        };
+        waitAndRender();
+      } catch {
+        if (wrap) wrap.innerHTML = '<span style="font-size:12px;color:#dc2626;">Lỗi kết nối cấu hình Google Sign-In.</span>';
+      }
     }
 
     function isCurrentUserAdmin() {
@@ -1090,26 +1222,63 @@
       return Boolean(authUser.is_admin || ['vtvcab17@gmail.com', 'admin'].includes((authUser.email || '').toLowerCase()));
     }
 
-    function applyRolePermissions() {
+    function getRoleCaps() {
       const isAdm = isCurrentUserAdmin();
+      const bothSigned = Boolean(workflowState.signedA && workflowState.signedB);
+      const hardLocked = isLocked || bothSigned;
+      const canEditLandlord = isAdm && !workflowState.signedA && !workflowState.signedB && !hardLocked;
+      const canSignA = isAdm && !workflowState.signedA && !hardLocked;
+      const canEditTenant = !hardLocked && (
+        isAdm
+          ? (!workflowState.signedA && !workflowState.signedB && !workflowState.tenantTouched && !workflowState.readyB)
+          : (!workflowState.signedB && Boolean(currentContractId))
+      );
+      const canSignB = !isAdm && !workflowState.signedB && !hardLocked && Boolean(currentContractId);
+      return { isAdm, hardLocked, canEditLandlord, canSignA, canEditTenant, canSignB };
+    }
+
+    function applyRolePermissions() {
+      const { canEditLandlord, canSignA, canEditTenant, canSignB } = getRoleCaps();
+
       const landlordSec = document.getElementById('sec_landlord');
-      landlordSec.querySelectorAll('input, button, select, textarea').forEach(el => {
-        el.disabled = !isAdm || isLocked;
-      });
-      document.getElementById('sigA').style.pointerEvents = (isAdm && !isLocked) ? 'auto' : 'none';
-      document.getElementById('tab_all').style.display = isAdm ? 'block' : 'none';
-      document.getElementById('tab_landlord').style.display = isAdm ? 'block' : 'none';
-      if (isAdm && !isLocked) {
-        // Khách đã ký: khóa điều khoản (Chủ nhà chỉ còn ký). Khách đã gửi: Chủ nhà không sửa phần Bên B.
-        landlordSec.querySelectorAll('input, button').forEach(el => {
-          if (el.getAttribute('onclick') !== "clearSig('A')") el.disabled = workflowState.signedB;
+      if (landlordSec) {
+        landlordSec.querySelectorAll('input, button, select, textarea').forEach(el => {
+          if (el.id === 'btnClearSigA' || el.id === 'btnSignInlineA') return;
+          el.disabled = !canEditLandlord;
         });
-        document.querySelectorAll('#sec_tenant input, #sec_tenant button').forEach(el => { el.disabled = workflowState.readyB; });
-        document.getElementById('sigB').style.pointerEvents = 'none';
       }
-      if (!isAdm) {
-        switchRole('tenant');
+      const sigACanvas = document.getElementById('sigA');
+      if (sigACanvas) sigACanvas.style.pointerEvents = canSignA ? 'auto' : 'none';
+      const btnClearA = document.getElementById('btnClearSigA');
+      if (btnClearA) { btnClearA.disabled = !canSignA; btnClearA.style.display = canSignA ? 'inline-block' : 'none'; }
+      const btnSignA = document.getElementById('btnSignInlineA');
+      if (btnSignA) { btnSignA.disabled = !canSignA; btnSignA.style.display = canSignA ? 'inline-block' : 'none'; }
+
+      const tenantSec = document.getElementById('sec_tenant');
+      if (tenantSec) {
+        tenantSec.querySelectorAll('input, button, select, textarea').forEach(el => {
+          if (el.id === 'btnClearSigB' || el.id === 'btnSignInlineB') return;
+          el.disabled = !canEditTenant;
+        });
+        tenantSec.querySelectorAll('label').forEach(lbl => {
+          const fileInp = lbl.querySelector('input[type="file"]');
+          if (!fileInp) return;
+          lbl.style.opacity = canEditTenant ? '1' : '0.45';
+          lbl.style.pointerEvents = canEditTenant ? 'auto' : 'none';
+        });
       }
+      const sigBCanvas = document.getElementById('sigB');
+      if (sigBCanvas) sigBCanvas.style.pointerEvents = canSignB ? 'auto' : 'none';
+      const btnClearB = document.getElementById('btnClearSigB');
+      if (btnClearB) { btnClearB.disabled = !canSignB; btnClearB.style.display = canSignB ? 'inline-block' : 'none'; }
+      const btnSignB = document.getElementById('btnSignInlineB');
+      if (btnSignB) { btnSignB.disabled = !canSignB; btnSignB.style.display = canSignB ? 'inline-block' : 'none'; }
+
+      // Cả 2 bên đều mở đủ 3 tab để Khách xem được toàn bộ hợp đồng (ở chế độ chỉ đọc phần Chủ nhà).
+      const tabAll = document.getElementById('tab_all');
+      const tabLand = document.getElementById('tab_landlord');
+      if (tabAll) tabAll.style.display = 'block';
+      if (tabLand) tabLand.style.display = 'block';
     }
 
     function checkAuthGate() {
@@ -1117,7 +1286,13 @@
       document.getElementById('authGate').style.display = loggedIn ? 'none' : 'flex';
       const isAdm = isCurrentUserAdmin();
       document.getElementById('topUserBadge').textContent = loggedIn ? `| ${authUser.ho_ten} (${isAdm ? 'ADMIN' : 'KHÁCH THUÊ'})` : '';
+      const btnLogout = document.getElementById('btnTopLogout');
+      if (btnLogout) btnLogout.style.display = loggedIn ? 'inline-block' : 'none';
       if (loggedIn) {
+        if (!initialTabSet) {
+          initialTabSet = true;
+          switchRole(isAdm ? 'all' : 'tenant');
+        }
         applyRolePermissions();
         updateWorkflowUI();
       }
@@ -1136,8 +1311,8 @@
         const el = document.getElementById('in_' + k);
         if (el) fields[k] = el.value;
       });
-      const sigImgA = sigState.A.drawn ? document.getElementById('sigA').toDataURL() : null;
-      const sigImgB = sigState.B.drawn ? document.getElementById('sigB').toDataURL() : null;
+      const sigImgA = sigState.A.drawn ? (sigState.A.img || document.getElementById('sigA').toDataURL('image/png')) : null;
+      const sigImgB = sigState.B.drawn ? (sigState.B.img || document.getElementById('sigB').toDataURL('image/png')) : null;
       return {
         fields,
         assets,
@@ -1151,15 +1326,53 @@
 
     let currentRev = 0;
     let isSaving = false;
+    let isHydrating = false;
+    let autoSaveTimer = null;
+    let editSeq = 0;
     const TENANT_KEYS = ['b_ten','b_cccd','b_ngaycap','b_noicap','b_sdt','b_email','b_diachi','muc_dich'];
+
+    function setAutoSaveHint(txt, color) {
+      const el = document.getElementById('autoSaveHint');
+      if (!el) return;
+      el.textContent = txt || '';
+      if (color) el.style.color = color;
+    }
+
+    function markDirtyAndSchedule(delayMs = 1000) {
+      if (isHydrating || !authToken || !authUser || isLocked) return;
+      const caps = getRoleCaps();
+      if (caps.isAdm && !caps.canEditLandlord) return;
+      if (!caps.isAdm && (!currentContractId || !caps.canEditTenant)) return;
+      editSeq++;
+      setAutoSaveHint('Có thay đổi chưa lưu...', '#fbbf24');
+      if (autoSaveTimer) clearTimeout(autoSaveTimer);
+      autoSaveTimer = setTimeout(() => {
+        autoSaveTimer = null;
+        runAutoSave();
+      }, delayMs);
+    }
+
+    async function runAutoSave() {
+      if (isLocked || isSaving || !authToken || !authUser) return;
+      const caps = getRoleCaps();
+      if (caps.isAdm && !caps.canEditLandlord) return;
+      if (!caps.isAdm && (!currentContractId || !caps.canEditTenant)) return;
+      const flags = caps.isAdm
+        ? { readyA: Boolean(workflowState.readyA) }
+        : { tenantTouched: true };
+      await saveOnline(flags, { silent: true });
+    }
 
     function applyWorkflow(wf) {
       if (!wf) return;
       workflowState = {
         readyA: Boolean(wf.readyA),
         readyB: Boolean(wf.readyB),
+        tenantTouched: Boolean(wf.tenantTouched),
         signedA: Boolean(wf.signedA),
-        signedB: Boolean(wf.signedB)
+        signedB: Boolean(wf.signedB),
+        signedAtA: String(wf.signedAtA || ''),
+        signedAtB: String(wf.signedAtB || '')
       };
     }
 
@@ -1172,22 +1385,23 @@
     }
 
     function applySig(side, s) {
+      const serverSigned = Boolean(workflowState['signed' + side]);
       const mine = (side === 'A') === isCurrentUserAdmin();
-      if (!(s && s.drawn && s.img)) {
-        // Giữ nét ký mình vừa vẽ mà chưa gửi; còn chữ ký của bên kia thì theo đúng máy chủ.
-        if (!mine && sigState[side].drawn) clearSig(side);
+      if (!(s && s.drawn && s.img && serverSigned)) {
+        // Giữ nét ký mình vừa vẽ mà chưa bấm Ký & Khóa; còn chữ ký bên kia theo đúng máy chủ.
+        if (!mine && sigState[side].drawn) clearSig(side, true);
         return;
       }
-      sigState[side] = { drawn: true, time: s.time || '' };
-      document.getElementById('time' + side).textContent = 'Đã ký: ' + (s.time || '');
-      document.getElementById('sigTimeOut' + side).textContent = 'Ký điện tử lúc: ' + (s.time || '');
+      sigState[side] = { drawn: true, time: s.time || '', img: s.img };
+      document.getElementById('time' + side).textContent = 'Đã ký khóa: ' + (s.time || '');
+      document.getElementById('sigTimeOut' + side).textContent = 'Đã ký khóa lúc: ' + (s.time || '');
       document.getElementById('previewSig' + side).innerHTML = `<img src="${esc(s.img)}" alt="Chữ ký ${side}" />`;
       const img = new Image();
       img.onload = () => {
         const c = document.getElementById('sig' + side);
         const ctx = c.getContext('2d');
         ctx.clearRect(0, 0, c.width, c.height);
-        ctx.drawImage(img, 0, 0);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
       };
       img.src = s.img;
     }
@@ -1200,6 +1414,7 @@
     }
 
     function applyTenantPart(data) {
+      if (!data) return;
       applyFields(data.fields, TENANT_KEYS);
       if (Array.isArray(data.coTenants)) {
         coTenants = data.coTenants;
@@ -1207,13 +1422,16 @@
         renderCoTenantsDoc();
       }
       if (data.cccdImages) {
-        if (data.cccdImages.front) setCccdImage('front', data.cccdImages.front);
-        if (data.cccdImages.back) setCccdImage('back', data.cccdImages.back);
+        if (data.cccdImages.front) setCccdImage('front', data.cccdImages.front, false);
+        else clearCccdImage('front');
+        if (data.cccdImages.back) setCccdImage('back', data.cccdImages.back, false);
+        else clearCccdImage('back');
       }
       applySig('B', data.sigB);
     }
 
     function applyLandlordPart(data) {
+      if (!data) return;
       applyFields(data.fields, fieldKeys.filter(k => !TENANT_KEYS.includes(k)));
       applyAssets(data.assets);
       applySig('A', data.sigA);
@@ -1227,11 +1445,17 @@
 
     function applyPayload(data) {
       if (!data) return;
-      currentRev = Number(data.rev || 0);
-      applyWorkflow(data.workflow);
-      applyLandlordPart(data);
-      applyTenantPart(data);
-      refreshView();
+      isHydrating = true;
+      try {
+        currentRev = Number(data.rev || 0);
+        applyWorkflow(data.workflow);
+        isLocked = Boolean(workflowState.signedA && workflowState.signedB);
+        applyLandlordPart(data);
+        applyTenantPart(data);
+        refreshView();
+      } finally {
+        isHydrating = false;
+      }
     }
 
     function landlordTerms() {
@@ -1253,68 +1477,121 @@
         out = await res.json();
       } catch { return false; }
       const data = out.data || {};
-      if (isSaving || Number(data.rev || 0) === currentRev && out.trang_thai !== 'da_niemphong') return false;
+      const remoteRev = Number(data.rev || 0);
+      if (isSaving || (remoteRev === currentRev && out.trang_thai !== 'da_niemphong')) return false;
       const wf = data.workflow || {};
-      if (out.trang_thai === 'da_niemphong' || (isCurrentUserAdmin() && wf.signedB)) {
+
+      if (out.trang_thai === 'da_niemphong' || (wf.signedA && wf.signedB)) {
         applyPayload(data);
         showShareBanner(out.id, out.trang_thai, out.sha256);
-      } else if (isCurrentUserAdmin()) {
-        currentRev = Number(data.rev || 0);
-        applyWorkflow(wf);
-        if (wf.readyB) applyTenantPart(data);
-        refreshView();
-      } else {
-        const before = landlordTerms();
-        currentRev = Number(data.rev || 0);
-        applyWorkflow(wf);
-        applyLandlordPart(data);
-        refreshView();
-        if (before !== landlordTerms() && sigState.B.drawn && !wf.signedB) {
-          clearSig('B');
-          alert('Chủ nhà vừa cập nhật điều khoản. Bạn đọc lại hợp đồng rồi ký lại nhé.');
-        }
+        loadPicker();
+        return true;
       }
+
+      isHydrating = true;
+      try {
+        currentRev = remoteRev;
+        applyWorkflow(wf);
+        if (isCurrentUserAdmin()) {
+          // Chủ nhà luôn nhìn thấy phần Khách đang điền dở hoặc đã ký.
+          applyTenantPart(data);
+          if (wf.signedA) applyLandlordPart(data);
+        } else {
+          const before = landlordTerms();
+          applyLandlordPart(data);
+          if (wf.signedB) applyTenantPart(data);
+          if (before !== landlordTerms() && sigState.B.drawn && !wf.signedB) {
+            clearSig('B', true);
+            alert('Chủ nhà vừa cập nhật điều khoản. Bạn đọc lại hợp đồng rồi ký lại nhé.');
+          }
+        }
+      } finally {
+        isHydrating = false;
+      }
+      refreshView();
+      showShareBanner(out.id, out.trang_thai, out.sha256);
+      loadPicker();
       return true;
     }
 
     function updateWorkflowUI() {
-      const isAdm = isCurrentUserAdmin();
-      const { readyA, readyB, signedA, signedB } = workflowState;
+      const { isAdm, hardLocked } = getRoleCaps();
+      const { signedA, signedB, tenantTouched, readyB } = workflowState;
       const btnComplete = document.getElementById('btnCompleteStep');
       const btnSign = document.getElementById('btnSignStep');
       const wfText = document.getElementById('wfStepsText');
       const wfBadge = document.getElementById('wfLockBadge');
 
-      wfText.textContent = `Chủ nhà: ${signedA ? 'Đã ký' : readyA ? 'Đã hoàn tất điều khoản' : 'Chưa xong'} · Khách thuê: ${signedB ? 'Đã điền & ký' : readyB ? 'Đã điền, chưa ký' : 'Chưa xong'}`;
-      btnSign.style.display = 'none';
-      btnComplete.style.display = 'inline-block';
-      btnComplete.disabled = false;
+      const statusA = signedA ? 'Đã ký khóa' : 'Đang soạn (chưa ký)';
+      const statusB = signedB ? 'Đã ký khóa' : (tenantTouched || readyB) ? 'Đang điền dở (chưa ký)' : 'Chưa điền';
+      wfText.textContent = `Chủ nhà: ${statusA} · Khách thuê: ${statusB}`;
 
-      if ((signedA && signedB) || isLocked) {
+      btnComplete.style.display = 'none';
+      btnSign.style.display = 'none';
+      btnComplete.disabled = false;
+      btnSign.disabled = false;
+
+      if (hardLocked) {
         wfBadge.textContent = 'ĐÃ KÝ ĐỦ 2 BÊN — KHÓA VĨNH VIỄN';
-        btnComplete.style.display = 'none';
         lockEditing();
       } else if (isAdm) {
-        if (signedB) {
-          btnComplete.style.display = 'none';
+        if (signedA) {
+          wfBadge.textContent = 'BÊN A ĐÃ KÝ KHÓA — CHỜ KHÁCH THUÊ KÝ';
+        } else if (signedB) {
           btnSign.style.display = 'inline-block';
-          btnSign.textContent = '2. Ký Xác Nhận & Khóa Hợp Đồng';
-          wfBadge.textContent = 'KHÁCH ĐÃ KÝ — MỜI CHỦ NHÀ KIỂM TRA VÀ KÝ';
+          btnSign.textContent = 'Ký & Khóa (Chủ Nhà)';
+          wfBadge.textContent = 'KHÁCH ĐÃ KÝ KHÓA — MỜI CHỦ NHÀ KÝ XÁC NHẬN';
         } else {
-          btnComplete.textContent = readyA ? 'Cập Nhật & Lấy Link Gửi Khách' : '1. Hoàn Tất Phần Chủ Nhà & Lấy Link';
-          wfBadge.textContent = readyA ? 'Đang chờ khách điền & ký' : 'Đang nhập thông tin';
+          btnComplete.style.display = 'inline-block';
+          btnComplete.textContent = 'Lưu Hợp Đồng Dở & Lấy Link';
+          btnSign.style.display = 'inline-block';
+          btnSign.textContent = 'Ký & Khóa (Chủ Nhà)';
+          wfBadge.textContent = (tenantTouched || readyB)
+            ? 'Khách đang điền dở — có thể Ký & Khóa ngay hoặc chờ Khách ký'
+            : 'Hợp đồng dở — tự lưu & gửi link cho Khách bất kỳ lúc nào';
         }
       } else {
-        btnComplete.textContent = signedB ? 'Lưu Lại & Ký' : 'Lưu & Ký (Khách Thuê)';
-        btnComplete.disabled = !readyA;
-        wfBadge.textContent = !currentContractId ? 'Hãy mở đúng link Chủ nhà gửi'
-          : !readyA ? 'Chờ Chủ nhà hoàn tất điều khoản'
-          : signedB ? 'Đã gửi — chờ Chủ nhà ký' : 'Điền, chụp CCCD, vẽ chữ ký rồi bấm một lần';
+        if (!currentContractId) {
+          btnComplete.style.display = 'inline-block';
+          btnComplete.disabled = true;
+          btnComplete.textContent = 'Chưa có hợp đồng để điền';
+          wfBadge.textContent = 'Chờ Chủ nhà tạo hợp đồng hoặc mở đúng link Chủ nhà gửi';
+        } else if (signedB) {
+          wfBadge.textContent = 'BÊN B ĐÃ KÝ KHÓA — CHỜ CHỦ NHÀ KÝ';
+        } else {
+          btnComplete.style.display = 'inline-block';
+          btnComplete.textContent = 'Lưu Hợp Đồng Dở';
+          btnSign.style.display = 'inline-block';
+          btnSign.textContent = 'Ký & Khóa (Khách Thuê)';
+          wfBadge.textContent = signedA
+            ? 'Chủ nhà đã ký khóa — mời bạn điền CCCD & Ký để hoàn tất'
+            : 'Điền đến đâu tự lưu đến đó · Bấm Ký & Khóa khi xong';
+        }
       }
+
+      const sumEl = document.getElementById('landlordQuickSummary');
+      if (sumEl) {
+        if (!isAdm && currentContractId) {
+          const phongVal = document.getElementById('in_so_phong').value.trim() || '—';
+          const giaVal = document.getElementById('in_gia_thue').value.trim() || 'Chưa nhập';
+          const cocVal = document.getElementById('in_tien_coc').value.trim() || 'Chưa nhập';
+          const chuTen = document.getElementById('in_a_ten').value.trim() || 'Chủ nhà';
+          const chuSdt = document.getElementById('in_a_sdt').value.trim() || '';
+          sumEl.style.display = 'block';
+          sumEl.innerHTML = `
+            <div style="font-weight:700;color:#0369a1;margin-bottom:4px;">Tóm tắt hợp đồng từ Chủ nhà (${esc(currentContractId)})</div>
+            <div>Phòng: <strong>${esc(phongVal)}</strong> · Giá thuê: <strong>${esc(giaVal)}</strong> đ/tháng · Cọc: <strong>${esc(cocVal)}</strong> đ</div>
+            <div>Bên A: <strong>${esc(chuTen)}</strong>${chuSdt ? ' · SĐT: ' + esc(chuSdt) : ''} · Trạng thái Bên A: <strong style="color:${signedA ? '#059669' : '#d97706'};">${signedA ? 'Đã ký khóa' : 'Chưa ký'}</strong></div>
+          `;
+        } else {
+          sumEl.style.display = 'none';
+        }
+      }
+
       mirrorStepButtons();
     }
 
-    // Nút ở dưới ô ký và ở đáy màn hình điện thoại luôn đi theo nút chính trên đầu trang.
+    // Nút ở đáy panel và đáy màn hình điện thoại luôn đi theo nút chính trên đầu trang.
     function activeStepButton() {
       return ['btnSignStep', 'btnCompleteStep'].map(id => document.getElementById(id)).find(b => b.style.display !== 'none');
     }
@@ -1325,68 +1602,156 @@
 
     function mirrorStepButtons() {
       const main = activeStepButton();
+      const isSign = Boolean(main && main.id === 'btnSignStep');
       document.querySelectorAll('.step-mirror').forEach(b => {
         b.style.display = main ? 'block' : 'none';
         if (!main) return;
+        b.classList.toggle('btn-accent', isSign);
+        b.classList.toggle('btn-iris', !isSign);
         b.textContent = main.disabled ? document.getElementById('wfLockBadge').textContent : main.textContent;
         b.disabled = main.disabled;
       });
     }
 
-    async function completeMySection() {
+    async function saveDraftManual() {
       if (!checkAuthGate() || isLocked) return;
       const isAdm = isCurrentUserAdmin();
-      if (!isAdm) {
+      if (!isAdm && !currentContractId) {
+        alert('Chưa có hợp đồng để lưu. Hãy mở đúng link Chủ nhà gửi hoặc chọn từ danh sách.');
+        return;
+      }
+      if (isAdm && workflowState.signedA) {
+        alert('Chủ nhà đã ký khóa hợp đồng này rồi, không thể chỉnh sửa.');
+        return;
+      }
+      if (!isAdm && workflowState.signedB) {
+        alert('Bạn đã ký khóa hợp đồng này rồi, không thể chỉnh sửa.');
+        return;
+      }
+      const out = await saveOnline(isAdm ? { readyA: true } : { tenantTouched: true }, { silent: false });
+      if (!out) return;
+      if (isAdm) alert('Đã lưu hợp đồng dở! Bạn có thể copy link trên thanh màu xanh gửi cho Khách Thuê (hoặc để Khách đăng nhập mở trực tiếp).');
+      else alert('Đã lưu bản nháp phần của bạn! Chủ nhà mở ra sẽ nhìn thấy ngay.');
+    }
+
+    async function signAndLockMySide() {
+      if (!checkAuthGate() || isLocked) return;
+      const isAdm = isCurrentUserAdmin();
+      if (!isAdm && !currentContractId) {
+        alert('Chưa có hợp đồng để ký.');
+        return;
+      }
+      if (isAdm && workflowState.signedA) {
+        alert('Chủ nhà đã ký khóa hợp đồng này rồi.');
+        return;
+      }
+      if (!isAdm && workflowState.signedB) {
+        alert('Khách thuê đã ký khóa hợp đồng này rồi.');
+        return;
+      }
+
+      if (currentContractId) {
+        const changed = await syncRemote();
+        if (changed) {
+          alert('Hợp đồng vừa có cập nhật mới từ bên kia. Bạn kiểm tra lại nội dung rồi bấm Ký & Khóa lại nhé.');
+          return;
+        }
+      }
+
+      if (isAdm) {
+        const soPhong = document.getElementById('in_so_phong').value.trim();
+        const tenA = document.getElementById('in_a_ten').value.trim();
+        const missing = [];
+        if (!soPhong) missing.push('Số phòng');
+        if (!tenA) missing.push('Họ tên Chủ nhà');
+        if (!sigState.A.drawn) missing.push('Chữ ký Chủ nhà (vẽ vào ô "Chủ Nhà ký điện tử")');
+        if (missing.length) {
+          alert('Vui lòng bổ sung trước khi Ký & Khóa:\n- ' + missing.join('\n- '));
+          return;
+        }
+        if (!confirm('Xác nhận Ký & Khóa phần Chủ nhà?\n\nSau khi bấm OK, chữ ký và toàn bộ điều khoản của Chủ nhà sẽ được ghi lại và KHÓA VĨNH VIỄN, không thể sửa đổi.')) {
+          return;
+        }
+        const prevTime = sigState.A.time;
+        const now = new Date().toLocaleString('vi-VN');
+        sigState.A.time = now;
+        const out = await saveOnline({ readyA: true, signedA: true, signedAtA: now }, { silent: false });
+        if (!out) { sigState.A.time = prevTime; return; }
+        if (out.trang_thai === 'da_niemphong') {
+          alert('Cả 2 bên đã ký. Hợp đồng đã được đóng dấu SHA-256 và KHÓA VĨNH VIỄN.');
+        } else {
+          alert('Chủ nhà đã Ký & Khóa thành công! Đã tạo mã SHA-256 cho phần điều khoản Chủ nhà. Đang chờ Khách thuê ký.');
+        }
+      } else {
         const missing = [];
         if (!document.getElementById('in_b_ten').value.trim()) missing.push('Họ tên Khách Thuê');
         if (!document.getElementById('in_b_cccd').value.trim()) missing.push('Số CCCD Khách Thuê');
         if (!cccdImages.front) missing.push('Ảnh CCCD mặt trước');
         if (!cccdImages.back) missing.push('Ảnh CCCD mặt sau');
         if (!sigState.B.drawn) missing.push('Chữ ký (vẽ vào ô "Khách Thuê ký điện tử")');
-        if (missing.length > 0) {
-          alert('Khách thuê vui lòng bổ sung trước khi bấm Lưu & Ký:\n- ' + missing.join('\n- '));
+        if (missing.length) {
+          alert('Khách thuê vui lòng bổ sung trước khi Ký & Khóa:\n- ' + missing.join('\n- '));
           return;
         }
+        if (!confirm('Xác nhận Ký & Khóa phần Khách thuê?\n\nSau khi bấm OK, thông tin, ảnh CCCD và chữ ký của bạn sẽ được ghi lại và KHÓA VĨNH VIỄN, không thể sửa đổi.')) {
+          return;
+        }
+        const prevTime = sigState.B.time;
+        const now = new Date().toLocaleString('vi-VN');
+        sigState.B.time = now;
+        const out = await saveOnline({ readyB: true, tenantTouched: true, signedB: true, signedAtB: now }, { silent: false });
+        if (!out) { sigState.B.time = prevTime; return; }
+        if (out.trang_thai === 'da_niemphong') {
+          alert('Cả 2 bên đã ký. Hợp đồng đã được đóng dấu SHA-256 và KHÓA VĨNH VIỄN.');
+        } else {
+          alert('Bạn đã Ký & Khóa thành công! Thông tin và chữ ký đã được khóa, đang chờ Chủ nhà ký xác nhận.');
+        }
       }
-      const out = await saveOnline(isAdm ? { readyA: true } : { readyB: true, signedB: true });
-      if (!out) return;
-      if (out.trang_thai === 'da_niemphong') alert('Cả 2 bên đã ký. Hợp đồng đã được đóng dấu SHA-256 và KHÓA VĨNH VIỄN.');
-      else if (isAdm) alert('Đã lưu phần Chủ Nhà! Hãy copy link trên thanh màu xanh gửi cho Khách Thuê.');
-      else alert('Đã gửi thông tin và chữ ký của bạn! Đang chờ Chủ Nhà kiểm tra và ký khóa.');
-    }
-
-    async function signMySection() {
-      if (!checkAuthGate() || isLocked || !isCurrentUserAdmin()) return;
-      if (await syncRemote()) {
-        alert('Vừa có dữ liệu mới từ máy chủ. Bạn xem lại hợp đồng rồi bấm Ký lần nữa.');
-        return;
-      }
-      if (!sigState.A.drawn) return alert('Chủ nhà vui lòng vẽ chữ ký vào ô "Chủ Nhà ký điện tử" trước khi bấm Ký Xác Nhận!');
-      const out = await saveOnline({ signedA: true });
-      if (out?.trang_thai === 'da_niemphong') alert('Cả 2 bên đã ký. Hợp đồng đã được đóng dấu SHA-256 và KHÓA VĨNH VIỄN.');
     }
 
     function showShareBanner(id, status, sha256) {
       currentContractId = id;
+      rememberLastContract(id);
       const shareUrl = `${window.location.origin}${window.location.pathname}?id=${encodeURIComponent(id)}`;
       window.history.replaceState({}, '', `?id=${encodeURIComponent(id)}`);
       const banner = document.getElementById('onlineBanner');
       banner.style.display = 'flex';
       document.getElementById('shareUrlText').textContent = shareUrl;
+      const ecertBox = document.getElementById('ecertBox');
+      const sealStatus = document.getElementById('sealStatus');
+      const sealHash = document.getElementById('sealHash');
+
       if (status === 'da_niemphong') {
         document.getElementById('onlineStatusTitle').textContent = `Hợp đồng ${id} đã hoàn tất & niêm phong online! `;
         document.getElementById('onlineStatusDesc').textContent = 'Cả Chủ nhà & Khách thuê đều xem được bản chính thức tại link:';
-        if (sha256) {
-          document.getElementById('ecertBox').classList.remove('warn');
-          document.getElementById('sealStatus').textContent = 'Đã niêm phong trực tuyến trên hệ thống Bravinall (không thể chỉnh sửa).';
-          document.getElementById('sealHash').textContent = `SHA-256: ${sha256}`;
-        }
+        ecertBox.classList.remove('warn');
+        sealStatus.textContent = 'Đã có đủ chữ ký điện tử của cả 2 bên & ảnh CCCD — Hợp đồng đã niêm phong trực tuyến trên hệ thống Bravinall (khóa vĩnh viễn, không thể chỉnh sửa).';
+        sealHash.textContent = sha256 ? `SHA-256: ${sha256}` : 'SHA-256: Đã tạo';
         lockEditing();
-      } else {
-        document.getElementById('onlineStatusTitle').textContent = `Đã lưu online (${id})! `;
+      } else if (status === 'da_ky_chu_nha') {
+        document.getElementById('onlineStatusTitle').textContent = `Hợp đồng ${id} — Chủ nhà đã ký & khóa! `;
         document.getElementById('onlineStatusDesc').textContent = isCurrentUserAdmin()
-          ? 'Gửi link này cho Khách Thuê (muốn tự thử vai Khách, hãy mở trong cửa sổ ẩn danh và dùng Gmail khác):'
-          : 'Link hợp đồng của bạn:';
+          ? 'Gửi link này cho Khách Thuê điền thông tin, chụp CCCD và ký để hoàn tất:'
+          : 'Chủ nhà đã ký khóa điều khoản. Mời bạn điền thông tin, chụp CCCD và bấm Ký & Khóa:';
+        ecertBox.classList.add('warn');
+        sealStatus.textContent = 'Bên A (Chủ nhà) đã ký & khóa phần điều khoản (không thể sửa). Đang chờ Bên B (Khách thuê) điền CCCD và ký để niêm phong hoàn chỉnh.';
+        sealHash.textContent = sha256 ? `SHA-256 (bản ký Bên A): ${sha256}` : 'SHA-256: Đã ghi nhận chữ ký Bên A';
+      } else if (status === 'da_ky_khach') {
+        document.getElementById('onlineStatusTitle').textContent = `Hợp đồng ${id} — Khách thuê đã ký & khóa! `;
+        document.getElementById('onlineStatusDesc').textContent = isCurrentUserAdmin()
+          ? 'Khách thuê đã điền CCCD và ký khóa. Mời Chủ nhà kiểm tra và bấm Ký & Khóa để niêm phong:'
+          : 'Thông tin và chữ ký của bạn đã được khóa. Đang chờ Chủ nhà ký xác nhận:';
+        ecertBox.classList.add('warn');
+        sealStatus.textContent = 'Bên B (Khách thuê) đã điền CCCD, ký & khóa (không thể sửa). Đang chờ Bên A (Chủ nhà) ký xác nhận để niêm phong hoàn chỉnh.';
+        sealHash.textContent = sha256 ? `SHA-256 (bản ký Bên B): ${sha256}` : 'SHA-256: Đã ghi nhận chữ ký Bên B';
+      } else {
+        document.getElementById('onlineStatusTitle').textContent = `Đã lưu hợp đồng dở (${id})! `;
+        document.getElementById('onlineStatusDesc').textContent = isCurrentUserAdmin()
+          ? 'Cả 2 bên đều nhìn thấy hợp đồng dở này. Gửi link cho Khách Thuê hoặc mở trong cửa sổ ẩn danh để kiểm tra:'
+          : 'Link hợp đồng đang làm dở của bạn (tự lưu khi bạn nhập):';
+        ecertBox.classList.add('warn');
+        sealStatus.textContent = 'Hợp đồng đang mở (chưa khóa). Chỉ cần 1 bên bấm Ký & Khóa là chữ ký và phần của bên đó sẽ được khóa vĩnh viễn ngay.';
+        sealHash.textContent = 'SHA-256: Chưa ký';
       }
     }
 
@@ -1409,14 +1774,39 @@
       if (go) window.location.href = '/hop-dong-thue-nha.html?id=' + encodeURIComponent(existingId);
     }
 
-    async function saveOnline(flags) {
-      if (!checkAuthGate() || isSaving) return null;
-      if (isLocked) { alert('Hợp đồng đã niêm phong, không thể sửa.'); return null; }
+    async function saveOnline(flags = {}, options = {}) {
+      const silent = Boolean(options.silent);
+      if (silent ? (!authToken || !authUser) : !checkAuthGate()) return null;
+      if (isSaving) return null;
+      if (isLocked) {
+        if (!silent) alert('Hợp đồng đã niêm phong, không thể sửa.');
+        return null;
+      }
+      const isAdm = isCurrentUserAdmin();
+      if (!isAdm && !currentContractId) {
+        if (!silent) alert('Chưa có mã hợp đồng để lưu.');
+        return null;
+      }
+      if (autoSaveTimer) {
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = null;
+      }
+
+      const sentSeq = editSeq;
       isSaving = true;
+      if (silent) setAutoSaveHint('Đang tự lưu hợp đồng dở...', '#38bdf8');
+
       let out = null, staleReply = false;
       try {
         const payload = collectPayload();
         payload.workflow = { ...workflowState, ...flags };
+        if (!flags.signedA && !workflowState.signedA) {
+          payload.sigA = { drawn: false, time: '', img: null };
+        }
+        if (!flags.signedB && !workflowState.signedB) {
+          payload.sigB = { drawn: false, time: '', img: null };
+        }
+
         const res = await fetch('/api/hop-dong', {
           method: currentContractId ? 'PUT' : 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + authToken },
@@ -1431,50 +1821,121 @@
         if (res.status === 401) {
           localStorage.removeItem('bravinall_pt_token');
           authToken = '';
-          checkAuthGate();
+          if (!silent) checkAuthGate();
           return null;
         }
         const body = await res.json();
         if (!res.ok || !body.ok) {
-          if (body.existing_id) offerExisting(body.existing_id);
-          else alert(body.loiNhan || 'Không lưu được hợp đồng online.');
+          if (!silent) {
+            if (body.existing_id) offerExisting(body.existing_id);
+            else alert(body.loiNhan || 'Không lưu được hợp đồng online.');
+          } else {
+            setAutoSaveHint(body.loiNhan || 'Chưa tự lưu được', '#f87171');
+          }
           staleReply = Boolean(body.stale);
         } else {
           out = body;
           currentContractId = out.id;
-          applyPayload(out.data);
-          showShareBanner(out.id, out.trang_thai, out.sha256);
-          updateWorkflowUI();
+          rememberLastContract(out.id);
+          currentRev = Number(out.data?.rev || currentRev);
+          applyWorkflow(out.data?.workflow);
+
+          if (silent) {
+            // Chế độ tự lưu nền: không ghi đè ô bên mình đang gõ để tránh nhảy con trỏ; đồng bộ phần đối phương & trạng thái.
+            isHydrating = true;
+            try {
+              if (isAdm) applyTenantPart(out.data);
+              else applyLandlordPart(out.data);
+            } finally {
+              isHydrating = false;
+            }
+            refreshView();
+            showShareBanner(out.id, out.trang_thai, out.sha256);
+            setAutoSaveHint(`Đã tự lưu hợp đồng dở lúc ${new Date().toLocaleTimeString('vi-VN')}`, '#34d399');
+          } else {
+            applyPayload(out.data);
+            showShareBanner(out.id, out.trang_thai, out.sha256);
+            updateWorkflowUI();
+            setAutoSaveHint(`Đã lưu lúc ${new Date().toLocaleTimeString('vi-VN')}`, '#34d399');
+          }
           loadPicker();
         }
       } catch (e) {
-        alert('Không kết nối được máy chủ Bravinall để lưu online. Kiểm tra mạng rồi thử lại.');
+        if (!silent) alert('Không kết nối được máy chủ Bravinall để lưu online. Kiểm tra mạng rồi thử lại.');
+        else setAutoSaveHint('Lỗi mạng khi tự lưu — sẽ thử lại khi bạn sửa tiếp', '#f87171');
       } finally {
         isSaving = false;
       }
       if (staleReply) await syncRemote();
+      if (editSeq > sentSeq && !isLocked && !staleReply) {
+        markDirtyAndSchedule(300);
+      }
       return out;
     }
 
     async function fetchContractList() {
       try {
-        const res = await fetch('/api/hop-dong?list=1', { headers: { Authorization: 'Bearer ' + authToken } });
+        const res = await fetch('/api/hop-dong?list=1', { headers: { Authorization: 'Bearer ' + authToken }, cache: 'no-store' });
         if (res.ok) return (await res.json()).contracts || [];
       } catch {}
       return [];
     }
 
-    // Thanh chọn hợp đồng cho Chủ nhà.
+    async function fetchRoomsList() {
+      try {
+        const res = await fetch('/api/phong-tro', { headers: { Authorization: 'Bearer ' + authToken }, cache: 'no-store' });
+        if (res.ok) return (await res.json()).rooms || [];
+      } catch {}
+      return [];
+    }
+
+    function contractStatusText(c) {
+      if (c.trang_thai === 'da_niemphong' || (c.signed_a && c.signed_b)) return 'Đã ký đủ 2 bên (Đã khóa)';
+      if (c.trang_thai === 'da_ky_chu_nha' || c.signed_a) return 'Chủ nhà đã ký — chờ Khách ký';
+      if (c.trang_thai === 'da_ky_khach' || c.signed_b) return 'Khách đã ký — chờ Chủ nhà ký';
+      if (c.tenant_touched) return 'Hợp đồng dở (Khách đang điền)';
+      return 'Hợp đồng dở (Chờ ký)';
+    }
+
+    // Thanh chọn hợp đồng cho cả Chủ nhà và Khách thuê (Khách không có tùy chọn tạo hợp đồng mới).
     async function loadPicker(list) {
       const bar = document.getElementById('pickerBar');
-      if (!isCurrentUserAdmin()) { bar.style.display = 'none'; return; }
+      const btnDel = document.getElementById('btnDeleteOpenedContract');
+      if (!authToken || !authUser) {
+        bar.style.display = 'none';
+        if (btnDel) btnDel.style.display = 'none';
+        return;
+      }
       list = list || await fetchContractList();
+      const isAdm = isCurrentUserAdmin();
       const sel = document.getElementById('contractPicker');
-      const label = { da_niemphong: 'đã khóa', cho_2_ben_ky: 'chờ bạn ký', cho_khach_ky: 'chờ khách' };
-      sel.innerHTML = '<option value="">+ Hợp đồng mới (mẫu trắng)</option>' + list.map(c =>
-        `<option value="${esc(c.id)}">Phòng ${esc(c.so_phong || '—')} · ${esc(c.id)} · ${label[c.trang_thai] || ''} ${esc(c.tenant_email || '')}</option>`).join('');
-      sel.value = currentContractId;
+      if (!isAdm && !list.length) {
+        bar.style.display = 'none';
+        if (btnDel) btnDel.style.display = 'none';
+        return;
+      }
+      const optionsHtml = list.map(c =>
+        `<option value="${esc(c.id)}">Phòng ${esc(c.so_phong || '—')} · ${esc(c.id)} · ${contractStatusText(c)}${c.tenant_email ? ' · ' + esc(c.tenant_email) : ''}</option>`
+      ).join('');
+      sel.innerHTML = isAdm
+        ? '<option value="">+ Hợp đồng mới (mẫu trắng)</option>' + optionsHtml
+        : optionsHtml;
+      if (currentContractId) sel.value = currentContractId;
+      if (btnDel) btnDel.style.display = (isAdm && Boolean(currentContractId)) ? 'inline-block' : 'none';
       bar.style.display = 'flex';
+    }
+
+    async function deleteCurrentContract() {
+      if (!isCurrentUserAdmin() || !currentContractId) return;
+      if (!confirm(`Xóa vĩnh viễn hợp đồng ${currentContractId}?\n\nNếu đây là hợp đồng test (HD-TEST-*), mở lại link sẽ tự tạo lại bản test mới tinh.`)) return;
+      const res = await fetch('/api/hop-dong?id=' + encodeURIComponent(currentContractId), {
+        method: 'DELETE',
+        headers: { Authorization: 'Bearer ' + authToken }
+      });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok || !out.ok) return alert(out.loiNhan || 'Không xóa được hợp đồng.');
+      alert('Đã xóa hợp đồng ' + currentContractId);
+      window.location.href = '/hop-dong-thue-nha.html';
     }
 
     function pickContract(id) {
@@ -1484,16 +1945,56 @@
     async function loadFromUrl() {
       if (!checkAuthGate()) return;
       const params = new URLSearchParams(window.location.search);
+      const isAdm = isCurrentUserAdmin();
       let list = null;
-      if (!currentContractId && !params.has('moi')) {
+
+      if (!currentContractId && (!params.has('moi') || !isAdm)) {
         list = await fetchContractList();
-        const isAdm = isCurrentUserAdmin();
-        let match;
-        if (isAdm && urlPhongNum) match = list.find(c => String(c.so_phong).trim() === urlPhongNum.trim());
-        else if (isAdm) match = list.find(c => c.trang_thai !== 'da_niemphong') || list[0];
-        else match = list[0];
-        if (match) currentContractId = match.id;
+        let matchedRoom = null;
+        if (currentPhongId || urlPhongNum) {
+          const rooms = await fetchRoomsList();
+          matchedRoom = rooms.find(r => (currentPhongId && r.id === currentPhongId) || (urlPhongNum && normRoom(r.so_phong) === normRoom(urlPhongNum)));
+          if (matchedRoom?.hop_dong_id) currentContractId = matchedRoom.hop_dong_id;
+        }
+        if (!currentContractId) {
+          let match = null;
+          if (urlPhongNum) {
+            match = list.find(c => normRoom(c.so_phong) === normRoom(urlPhongNum));
+          }
+          if (!match && !(isAdm && (currentPhongId || urlPhongNum))) {
+            const lastId = localStorage.getItem(lastContractKey());
+            match = (lastId && list.find(c => c.id === lastId))
+              || list.find(c => c.trang_thai !== 'da_niemphong')
+              || list[0];
+          }
+          if (match) currentContractId = match.id;
+        }
+
+        // Nếu Chủ nhà mở từ thẻ phòng chưa có hợp đồng: nạp sẵn thông tin phòng và tự tạo hợp đồng dở trên D1 ngay.
+        if (!currentContractId && isAdm && (currentPhongId || urlPhongNum)) {
+          isHydrating = true;
+          try {
+            if (matchedRoom) {
+              if (matchedRoom.so_phong) document.getElementById('in_so_phong').value = matchedRoom.so_phong;
+              if (matchedRoom.ten_nha) document.getElementById('in_nha_diachi').value = matchedRoom.ten_nha;
+              if (matchedRoom.gia_thue) {
+                document.getElementById('in_gia_thue').value = matchedRoom.gia_thue;
+                document.getElementById('in_tien_coc').value = matchedRoom.gia_thue;
+              }
+              if (matchedRoom.tenant_email) document.getElementById('in_b_email').value = matchedRoom.tenant_email;
+            } else if (urlPhongNum) {
+              document.getElementById('in_so_phong').value = urlPhongNum;
+            }
+            render();
+          } finally {
+            isHydrating = false;
+          }
+          loadPicker(list);
+          await saveOnline({ readyA: false }, { silent: true });
+          return;
+        }
       }
+
       loadPicker(list);
       if (!currentContractId) { updateWorkflowUI(); return; }
       try {
@@ -1512,6 +2013,12 @@
           return;
         }
         applyPayload(out.data);
+        if (out.so_phong && !document.getElementById('in_so_phong').value) {
+          isHydrating = true;
+          document.getElementById('in_so_phong').value = out.so_phong;
+          isHydrating = false;
+          render();
+        }
         showShareBanner(out.id, out.trang_thai, out.sha256);
         updateWorkflowUI();
         if (out.existing_id) offerExisting(out.existing_id);
@@ -1520,8 +2027,23 @@
       }
     }
 
-    // Tự làm mới khi đang chờ bên kia.
-    setInterval(() => { if (!document.hidden) syncRemote(); }, 10000);
+    // Lắng nghe mọi thay đổi trong bảng nhập để tự lưu hợp đồng dở theo thời gian thực.
+    const editorPanelEl = document.querySelector('.editor-panel');
+    if (editorPanelEl) {
+      editorPanelEl.addEventListener('input', (e) => {
+        if (isHydrating) return;
+        if (!e.target || e.target.type === 'file') return;
+        markDirtyAndSchedule(1000);
+      });
+      editorPanelEl.addEventListener('change', (e) => {
+        if (isHydrating) return;
+        if (!e.target || e.target.type === 'file') return;
+        markDirtyAndSchedule(400);
+      });
+    }
+
+    // Tự làm mới để cả 2 bên nhìn thấy ngay phần dở / chữ ký của bên kia.
+    setInterval(() => { if (!document.hidden) syncRemote(); }, 5000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) syncRemote(); });
 
     function downloadSignedHtml() {
@@ -1542,6 +2064,7 @@
     initCanvas('A');
     initCanvas('B');
     checkAuthGate();
+    initGateGoogle();
     window.addEventListener('load', initGateGoogle);
     loadFromUrl();
   </script>
