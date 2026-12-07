@@ -415,6 +415,7 @@
         Tính tiền
       </a>
       <span id="topUserBadge" style="font-size:12px;color:#94a3b8;margin-left:4px;"></span>
+      <button type="button" class="btn-light btn-sm" id="btnTopLogout" onclick="logoutHere()" style="display:none;padding:4px 9px;font-size:11.5px;">Đổi TK</button>
     </div>
     <div class="actions">
       <button class="btn-iris" id="btnCompleteStep" onclick="saveDraftManual()">Lưu Hợp Đồng Dở</button>
@@ -442,6 +443,7 @@
   <div id="pickerBar" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 24px;background:#f1f5f9;font-size:13px;color:#0f172a;">
     <label for="contractPicker"><strong>Hợp đồng đang mở:</strong></label>
     <select id="contractPicker" onchange="pickContract(this.value)" style="max-width:100%;padding:5px 8px;"></select>
+    <button type="button" class="btn-warn btn-sm" id="btnDeleteOpenedContract" onclick="deleteCurrentContract()" style="display:none;">Xóa HĐ đang mở</button>
   </div>
 
   <div class="layout">
@@ -949,6 +951,20 @@
       if (fromUser) markDirtyAndSchedule(150);
     }
 
+    function clearCccdImage(side) {
+      cccdImages[side] = null;
+      const thumb = document.getElementById('thumb_' + side);
+      if (thumb) {
+        thumb.removeAttribute('src');
+        thumb.style.display = 'none';
+      }
+      const docSlot = document.getElementById('doc_cccd_' + side);
+      if (docSlot) {
+        const msg = side === 'front' ? '[Chưa có ảnh CCCD mặt trước]' : '[Chưa có ảnh CCCD mặt sau]';
+        docSlot.innerHTML = `<span style="color:#9ca3af;font-size:12.5px;">${msg}</span>`;
+      }
+    }
+
     // Ảnh CCCD tối đa 720 x 960, JPEG 0.72: đủ đọc chữ, nhẹ để vừa một dòng D1.
     function shrinkImage(source, w, h) {
       const scale = Math.min(1, 720 / w, 960 / h);
@@ -1085,6 +1101,7 @@
     let authToken = localStorage.getItem('bravinall_pt_token') || '';
     let authUser = JSON.parse(localStorage.getItem('bravinall_pt_user') || 'null');
     let initialTabSet = false;
+    let googleGateInited = false;
 
     function lastContractKey() {
       const email = String(authUser?.email || '').trim().toLowerCase();
@@ -1094,6 +1111,35 @@
     function rememberLastContract(id) {
       const key = lastContractKey();
       if (key && id) localStorage.setItem(key, id);
+    }
+
+    function logoutHere() {
+      if (autoSaveTimer) {
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = null;
+      }
+      authToken = '';
+      authUser = null;
+      localStorage.removeItem('bravinall_pt_token');
+      localStorage.removeItem('bravinall_pt_user');
+      isLocked = false;
+      currentRev = 0;
+      initialTabSet = false;
+      workflowState = { readyA: false, readyB: false, tenantTouched: false, signedA: false, signedB: false, signedAtA: '', signedAtB: '' };
+      clearSig('A', true);
+      clearSig('B', true);
+      clearCccdImage('front');
+      clearCccdImage('back');
+      coTenants = [];
+      renderCoTenantInputs();
+      renderCoTenantsDoc();
+      const onlineBanner = document.getElementById('onlineBanner');
+      if (onlineBanner) onlineBanner.style.display = 'none';
+      const pickerBar = document.getElementById('pickerBar');
+      if (pickerBar) pickerBar.style.display = 'none';
+      setAutoSaveHint('', '#94a3b8');
+      checkAuthGate();
+      initGateGoogle();
     }
 
     async function submitGateAuth() {
@@ -1116,37 +1162,59 @@
     }
 
     async function initGateGoogle() {
+      if (googleGateInited) return;
+      const wrap = document.getElementById('gGoogleBtnWrap');
+      if (wrap && !wrap.innerHTML.trim()) {
+        wrap.innerHTML = '<span style="font-size:12px;color:#64748b;">Đang tải nút đăng nhập Gmail...</span>';
+      }
       try {
         const res = await fetch('/api/auth/config');
         const cfg = await res.json();
-        if (cfg.googleClientId && window.google?.accounts?.id) {
-          google.accounts.id.initialize({
-            client_id: cfg.googleClientId,
-            callback: async (resp) => {
-              const r = await fetch('/api/auth/google', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id_token: resp.credential })
-              });
-              const out = await r.json();
-              if (out.ok) {
-                authToken = out.token;
-                authUser = out.user;
-                localStorage.setItem('bravinall_pt_token', authToken);
-                localStorage.setItem('bravinall_pt_user', JSON.stringify(authUser));
-                initialTabSet = false;
-                checkAuthGate();
-                loadFromUrl();
-              } else {
-                alert(out.loiNhan || 'Đăng nhập Google thất bại.');
-              }
-            }
-          });
-          google.accounts.id.renderButton(document.getElementById('gGoogleBtnWrap'), { theme: 'outline', size: 'large', width: 320 });
-        } else {
-          document.getElementById('gGoogleBtnWrap').innerHTML = '<span style="font-size:12px;color:#64748b;">(Cần gắn GOOGLE_CLIENT_ID trong wrangler.jsonc để bật nút Google)</span>';
+        if (!cfg.googleClientId) {
+          if (wrap) wrap.innerHTML = '<span style="font-size:12px;color:#64748b;">(Cần gắn GOOGLE_CLIENT_ID trong wrangler.jsonc để bật nút Google)</span>';
+          return;
         }
-      } catch {}
+        let tries = 0;
+        const waitAndRender = () => {
+          if (window.google?.accounts?.id) {
+            googleGateInited = true;
+            google.accounts.id.initialize({
+              client_id: cfg.googleClientId,
+              callback: async (resp) => {
+                const r = await fetch('/api/auth/google', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ id_token: resp.credential })
+                });
+                const out = await r.json();
+                if (out.ok) {
+                  authToken = out.token;
+                  authUser = out.user;
+                  localStorage.setItem('bravinall_pt_token', authToken);
+                  localStorage.setItem('bravinall_pt_user', JSON.stringify(authUser));
+                  initialTabSet = false;
+                  checkAuthGate();
+                  loadFromUrl();
+                } else {
+                  alert(out.loiNhan || 'Đăng nhập Google thất bại.');
+                }
+              }
+            });
+            if (wrap) {
+              wrap.innerHTML = '';
+              google.accounts.id.renderButton(wrap, { theme: 'outline', size: 'large', width: 320 });
+            }
+          } else if (tries < 55) {
+            tries++;
+            setTimeout(waitAndRender, 150);
+          } else if (wrap) {
+            wrap.innerHTML = '<span style="font-size:12px;color:#dc2626;">Không tải được thư viện Google Sign-In. Vui lòng tắt chặn script hoặc tải lại trang.</span>';
+          }
+        };
+        waitAndRender();
+      } catch {
+        if (wrap) wrap.innerHTML = '<span style="font-size:12px;color:#dc2626;">Lỗi kết nối cấu hình Google Sign-In.</span>';
+      }
     }
 
     function isCurrentUserAdmin() {
@@ -1218,6 +1286,8 @@
       document.getElementById('authGate').style.display = loggedIn ? 'none' : 'flex';
       const isAdm = isCurrentUserAdmin();
       document.getElementById('topUserBadge').textContent = loggedIn ? `| ${authUser.ho_ten} (${isAdm ? 'ADMIN' : 'KHÁCH THUÊ'})` : '';
+      const btnLogout = document.getElementById('btnTopLogout');
+      if (btnLogout) btnLogout.style.display = loggedIn ? 'inline-block' : 'none';
       if (loggedIn) {
         if (!initialTabSet) {
           initialTabSet = true;
@@ -1353,7 +1423,9 @@
       }
       if (data.cccdImages) {
         if (data.cccdImages.front) setCccdImage('front', data.cccdImages.front, false);
+        else clearCccdImage('front');
         if (data.cccdImages.back) setCccdImage('back', data.cccdImages.back, false);
+        else clearCccdImage('back');
       }
       applySig('B', data.sigB);
     }
@@ -1377,6 +1449,7 @@
       try {
         currentRev = Number(data.rev || 0);
         applyWorkflow(data.workflow);
+        isLocked = Boolean(workflowState.signedA && workflowState.signedB);
         applyLandlordPart(data);
         applyTenantPart(data);
         refreshView();
@@ -1827,12 +1900,18 @@
     // Thanh chọn hợp đồng cho cả Chủ nhà và Khách thuê (Khách không có tùy chọn tạo hợp đồng mới).
     async function loadPicker(list) {
       const bar = document.getElementById('pickerBar');
-      if (!authToken || !authUser) { bar.style.display = 'none'; return; }
+      const btnDel = document.getElementById('btnDeleteOpenedContract');
+      if (!authToken || !authUser) {
+        bar.style.display = 'none';
+        if (btnDel) btnDel.style.display = 'none';
+        return;
+      }
       list = list || await fetchContractList();
       const isAdm = isCurrentUserAdmin();
       const sel = document.getElementById('contractPicker');
       if (!isAdm && !list.length) {
         bar.style.display = 'none';
+        if (btnDel) btnDel.style.display = 'none';
         return;
       }
       const optionsHtml = list.map(c =>
@@ -1842,7 +1921,21 @@
         ? '<option value="">+ Hợp đồng mới (mẫu trắng)</option>' + optionsHtml
         : optionsHtml;
       if (currentContractId) sel.value = currentContractId;
+      if (btnDel) btnDel.style.display = (isAdm && Boolean(currentContractId)) ? 'inline-block' : 'none';
       bar.style.display = 'flex';
+    }
+
+    async function deleteCurrentContract() {
+      if (!isCurrentUserAdmin() || !currentContractId) return;
+      if (!confirm(`Xóa vĩnh viễn hợp đồng ${currentContractId}?\n\nNếu đây là hợp đồng test (HD-TEST-*), mở lại link sẽ tự tạo lại bản test mới tinh.`)) return;
+      const res = await fetch('/api/hop-dong?id=' + encodeURIComponent(currentContractId), {
+        method: 'DELETE',
+        headers: { Authorization: 'Bearer ' + authToken }
+      });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok || !out.ok) return alert(out.loiNhan || 'Không xóa được hợp đồng.');
+      alert('Đã xóa hợp đồng ' + currentContractId);
+      window.location.href = '/hop-dong-thue-nha.html';
     }
 
     function pickContract(id) {
@@ -1971,6 +2064,7 @@
     initCanvas('A');
     initCanvas('B');
     checkAuthGate();
+    initGateGoogle();
     window.addEventListener('load', initGateGoogle);
     loadFromUrl();
   </script>

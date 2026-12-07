@@ -248,7 +248,10 @@
         Tính tiền
       </a>
     </div>
-    <div id="userInfo" style="font-size:12.5px;color:#cbd5e1;"></div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div id="userInfo" style="font-size:12.5px;color:#cbd5e1;"></div>
+      <button type="button" id="btnBillingLogout" class="btn-ghost" onclick="logoutBilling()" style="display:none;padding:5px 10px;font-size:11.5px;">Đổi TK</button>
+    </div>
   </div>
 
   <div id="authNotice" style="display:none;max-width:520px;margin:60px auto;padding:28px;border-radius:16px;background:rgba(15,23,42,0.9);border:1px solid rgba(255,255,255,0.16);text-align:center;">
@@ -358,7 +361,7 @@
           <div style="font-size:11.5px;color:#94a3b8;margin-top:4px;" id="outQrMemo">Nội dung CK: Tien phong 301</div>
           <div style="font-size:11.5px;color:#94a3b8;margin-top:2px;">SĐT/Zalo: 0971114291 · 10B ngách 8/138 Lê Quang Đạo</div>
         </div>
-        <img id="outVietQr" src="/assets/qr-tpbank-phamvietha.jpg" onerror="this.src='/assets/qr-tpbank-phamvietha.jpg'" alt="VietQR TPBank PHAM VIET HA" style="width:136px;height:136px;object-fit:contain;border-radius:12px;background:#fff;padding:4px;" />
+        <img id="outVietQr" crossorigin="anonymous" src="/assets/qr-tpbank-phamvietha.jpg" onerror="this.src='/assets/qr-tpbank-phamvietha.jpg'" alt="VietQR TPBank PHAM VIET HA" style="width:136px;height:136px;object-fit:contain;border-radius:12px;background:#fff;padding:4px;" />
       </div>
     </div>
   </div>
@@ -377,15 +380,33 @@
   </div>
 
   <script>
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     let ROOM_PROFILES = {};
     let token = localStorage.getItem('bravinall_pt_token') || '';
     let currentUser = JSON.parse(localStorage.getItem('bravinall_pt_user') || 'null');
     let meterDataUrl = null;
     let lastComputed = null;
 
+    const nowDt = new Date();
+    const curMm = String(nowDt.getMonth() + 1).padStart(2, '0');
+    const curYyyy = nowDt.getFullYear();
+    const curYy = String(curYyyy).slice(-2);
+    document.getElementById('inPeriod').value = `Tháng ${curMm}/${curYyyy}`;
+    document.getElementById('inDue').value = `10/${curMm}`;
+
     if (currentUser) {
       const isAdm = currentUser.is_admin || ['vtvcab17@gmail.com', 'admin'].includes((currentUser.email || '').toLowerCase());
       document.getElementById('userInfo').textContent = `${currentUser.ho_ten} (${isAdm ? 'ADMIN' : 'KHÁCH THUÊ'})`;
+      const btnLo = document.getElementById('btnBillingLogout');
+      if (btnLo) btnLo.style.display = 'inline-flex';
+    }
+
+    function logoutBilling() {
+      token = '';
+      currentUser = null;
+      localStorage.removeItem('bravinall_pt_token');
+      localStorage.removeItem('bravinall_pt_user');
+      window.location.href = '/quan-ly-phong-tro.html';
     }
 
     function fmtVnd(n) {
@@ -398,8 +419,10 @@
         return;
       }
       try {
-        const res = await fetch('/api/phong-gia', { headers: { Authorization: 'Bearer ' + token } });
+        const res = await fetch('/api/phong-gia', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
         if (res.status === 401) {
+          localStorage.removeItem('bravinall_pt_token');
+          localStorage.removeItem('bravinall_pt_user');
           document.getElementById('authNotice').style.display = 'block';
           return;
         }
@@ -432,6 +455,7 @@
     function onRoomChange() {
       const code = document.getElementById('selRoom').value;
       const p = ROOM_PROFILES[code];
+      if (!p) return;
       document.getElementById('inOld').value = p.lastElec;
       document.getElementById('inNew').value = p.lastElec;
       document.getElementById('chkSkipRent').checked = false;
@@ -470,7 +494,7 @@
       try {
         const res = await fetch('/api/doc-cong-to', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
           body: JSON.stringify({ image: meterDataUrl })
         });
         const out = await res.json();
@@ -502,6 +526,7 @@
     function recalc() {
       const code = document.getElementById('selRoom').value;
       const p = ROOM_PROFILES[code];
+      if (!p) return;
       const oldVal = parseInt(document.getElementById('inOld').value || '0', 10);
       const newVal = parseInt(document.getElementById('inNew').value || '0', 10);
       const kwh = Math.max(0, newVal - oldVal);
@@ -512,11 +537,11 @@
       const items = [
         { name: "Tiền nhà", sub: skipRent ? "Đã trừ cọc tháng đầu" : document.getElementById('inPeriod').value, amt: rentAmt, bg: "linear-gradient(135deg,#6366f1,#4f46e5)" },
         { name: "Tiền điện", sub: `${kwh} kWh × ${fmtVnd(p.elecRate)}đ`, amt: elecAmt, bg: "linear-gradient(135deg,#f97316,#ea580c)" },
-        ...p.fixed
+        ...(p.fixed || [])
       ];
       const total = items.reduce((s, x) => s + x.amt, 0);
 
-      document.getElementById('outTag').textContent = `#${code}-2612`;
+      document.getElementById('outTag').textContent = `#${code}-${curYy}${curMm}`;
       document.getElementById('outRoomTitle').textContent = `Phòng ${code} · ${p.tenant}`;
       document.getElementById('outPeriodText').textContent = `Kỳ ${document.getElementById('inPeriod').value} · Lập ngày ${new Date().toLocaleDateString('vi-VN')}`;
       document.getElementById('outTotal').textContent = fmtVnd(total) + 'đ';
@@ -535,10 +560,10 @@
       document.getElementById('outItemsList').innerHTML = items.map(it => `
         <div class="item-row">
           <div class="item-left">
-            <div class="item-ico" style="background:${it.bg};">${svgIconFor(it.name)}</div>
+            <div class="item-ico" style="background:${esc(it.bg)};">${svgIconFor(it.name)}</div>
             <div>
-              <div class="item-name">${it.name}</div>
-              <div class="item-sub">${it.sub}</div>
+              <div class="item-name">${esc(it.name)}</div>
+              <div class="item-sub">${esc(it.sub)}</div>
             </div>
           </div>
           <div class="item-amt">${fmtVnd(it.amt)}</div>
@@ -578,6 +603,10 @@
         window.location.href = '/quan-ly-phong-tro.html';
         return;
       }
+      if (!lastComputed) return;
+      if (lastComputed.chi_so_moi < lastComputed.chi_so_cu) {
+        if (!confirm(`Chỉ số mới (${lastComputed.chi_so_moi}) đang nhỏ hơn chỉ số cũ (${lastComputed.chi_so_cu}). Bạn có chắc chắn muốn gửi hóa đơn này không?`)) return;
+      }
       if (!meterDataUrl) {
         if (!confirm('Bạn chưa chụp ảnh công tơ điện. Vẫn muốn gửi hóa đơn?')) return;
       }
@@ -613,9 +642,20 @@
       else alert(out.loiNhan || 'Lỗi cập nhật trạng thái.');
     }
 
+    async function deleteBill(id) {
+      if (!confirm(`Xóa hóa đơn ${id}?`)) return;
+      const res = await fetch('/api/hoa-don?id=' + encodeURIComponent(id), {
+        method: 'DELETE',
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      const out = await res.json().catch(() => ({}));
+      if (res.ok && out.ok) loadHistory();
+      else alert(out.loiNhan || 'Không xóa được hóa đơn.');
+    }
+
     async function loadHistory() {
       if (!token) return;
-      const res = await fetch('/api/hoa-don', { headers: { Authorization: 'Bearer ' + token } });
+      const res = await fetch('/api/hoa-don', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
       if (!res.ok) return;
       const out = await res.json();
       const bills = out.bills || [];
@@ -631,18 +671,22 @@
         return `
           <div class="bill-item">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong>Phòng ${b.so_phong} · ${b.nguoi_thue || ''}</strong>
+              <strong>Phòng ${esc(b.so_phong)} · ${esc(b.nguoi_thue || '')}</strong>
               <span class="${paid ? 'badge-paid' : 'badge-unpaid'}">${paid ? 'Đã đóng' : 'Chưa đóng'}</span>
             </div>
-            <div style="font-size:12px;color:#94a3b8;margin-top:4px;">${b.ky_thu} · Ngày chụp: <strong>${photoDate}</strong></div>
-            <div style="font-size:12px;color:#cbd5e1;margin-top:2px;">Điện: ${b.chi_so_cu} → ${b.chi_so_moi} (${b.kwh} kWh)${b.ghi_chu_chup ? ` · ${b.ghi_chu_chup}` : ''}</div>
+            <div style="font-size:12px;color:#94a3b8;margin-top:4px;">${esc(b.ky_thu)} · Ngày chụp: <strong>${esc(photoDate)}</strong></div>
+            <div style="font-size:12px;color:#cbd5e1;margin-top:2px;">Điện: ${Number(b.chi_so_cu || 0)} → ${Number(b.chi_so_moi || 0)} (${Number(b.kwh || 0)} kWh)${b.ghi_chu_chup ? ` · ${esc(b.ghi_chu_chup)}` : ''}</div>
             <div style="font-size:19px;font-weight:800;color:#7dd3fc;margin-top:4px;">${fmtVnd(b.tong_tien)}đ</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
-              ${b.anh_cong_to ? `<div><div style="font-size:11px;color:#94a3b8;">Ảnh công tơ (${photoDate})</div><img src="${b.anh_cong_to}" alt="Công tơ P${b.so_phong}" /><a download="CongTo_P${b.so_phong}_${photoDate}.jpg" href="${b.anh_cong_to}" style="font-size:11px;color:#a78bfa;text-decoration:none;">Tải ảnh công tơ</a></div>` : ''}
-              ${b.anh_hoa_don ? `<div><div style="font-size:11px;color:#94a3b8;">Ảnh hóa đơn</div><img src="${b.anh_hoa_don}" alt="Hóa đơn P${b.so_phong}" /><a download="HoaDon_P${b.so_phong}_${photoDate}.jpg" href="${b.anh_hoa_don}" style="font-size:11px;color:#a78bfa;text-decoration:none;">Tải ảnh hóa đơn</a></div>` : ''}
+              ${b.anh_cong_to ? `<div><div style="font-size:11px;color:#94a3b8;">Ảnh công tơ (${esc(photoDate)})</div><img src="${esc(b.anh_cong_to)}" alt="Công tơ P${esc(b.so_phong)}" /><a download="CongTo_P${esc(b.so_phong)}_${esc(photoDate)}.jpg" href="${esc(b.anh_cong_to)}" style="font-size:11px;color:#a78bfa;text-decoration:none;">Tải ảnh công tơ</a></div>` : ''}
+              ${b.anh_hoa_don ? `<div><div style="font-size:11px;color:#94a3b8;">Ảnh hóa đơn</div><img src="${esc(b.anh_hoa_don)}" alt="Hóa đơn P${esc(b.so_phong)}" /><a download="HoaDon_P${esc(b.so_phong)}_${esc(photoDate)}.jpg" href="${esc(b.anh_hoa_don)}" style="font-size:11px;color:#a78bfa;text-decoration:none;">Tải ảnh hóa đơn</a></div>` : ''}
             </div>
-            ${b.drive_url ? `<a href="${b.drive_url}" target="_blank" style="display:inline-block;margin-top:6px;font-size:12px;color:#F2C14E;font-weight:600;text-decoration:none;">Mở thư mục trên Google Drive →</a>` : ''}
-            ${isAdm ? `<button class="btn-accent" style="width:100%;margin-top:8px;padding:7px;" onclick="togglePaid('${b.id}','${paid ? 'chua_thanh_toan' : 'da_thanh_toan'}')">${paid ? 'Chuyển sang Chưa đóng' : 'Xác nhận Đã đóng'}</button>` : ''}
+            ${b.drive_url ? `<a href="${esc(b.drive_url)}" target="_blank" style="display:inline-block;margin-top:6px;font-size:12px;color:#F2C14E;font-weight:600;text-decoration:none;">Mở thư mục trên Google Drive →</a>` : ''}
+            ${isAdm ? `
+              <div style="display:flex;gap:6px;margin-top:8px;">
+                <button class="btn-accent" style="flex:1;padding:7px;" onclick="togglePaid('${esc(b.id)}','${paid ? 'chua_thanh_toan' : 'da_thanh_toan'}')">${paid ? 'Chuyển sang Chưa đóng' : 'Xác nhận Đã đóng'}</button>
+                <button class="btn-ghost" style="padding:7px 10px;color:#fda4af;border-color:rgba(244,63,94,0.4);" onclick="deleteBill('${esc(b.id)}')">Xóa</button>
+              </div>` : ''}
           </div>
         `;
       }).join('');
