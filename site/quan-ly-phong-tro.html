@@ -470,68 +470,95 @@
       } catch {}
     }
 
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    function normRoom(s) {
+      return String(s || '').trim().replace(/^(phòng|phong|p)\s*[-:.]?\s*/i, '').trim().toLowerCase();
+    }
+
     async function loadRooms() {
-      const res = await fetch('/api/phong-tro', { headers: { Authorization: 'Bearer ' + token } });
+      const res = await fetch('/api/phong-tro', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
       if (res.status === 401) return logout();
       const out = await res.json();
       const rooms = out.rooms || [];
       document.getElementById('stRooms').textContent = rooms.length;
       const grid = document.getElementById('roomsGrid');
-      // Phòng chưa gắn mã: tự khớp hợp đồng theo số phòng (chỉ khi số phòng không trùng).
-      if (isAdmUser()) {
-        try {
-          const rc = await fetch('/api/hop-dong?list=1', { headers: { Authorization: 'Bearer ' + token } });
-          const contracts = rc.ok ? (await rc.json()).contracts || [] : [];
+
+      let contracts = null;
+      try {
+        const rc = await fetch('/api/hop-dong?list=1', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
+        if (rc.ok) {
+          contracts = (await rc.json()).contracts || [];
           rooms.forEach(r => {
-            if (r.hop_dong_id || rooms.filter(x => x.so_phong === r.so_phong).length !== 1) return;
-            const c = contracts.find(x => String(x.so_phong).trim() === String(r.so_phong).trim());
+            let c = r.hop_dong_id ? contracts.find(x => x.id === r.hop_dong_id) : null;
+            if (!c) {
+              const rNorm = normRoom(r.so_phong);
+              if (rNorm && rooms.filter(x => normRoom(x.so_phong) === rNorm).length === 1) {
+                c = contracts.find(x => normRoom(x.so_phong) === rNorm) || null;
+              }
+            }
             if (!c) return;
             r.hop_dong_id = c.id;
-            r.trang_thai = c.trang_thai === 'da_niemphong' ? 'dang_thue' : 'cho_khach_ky';
+            r.trang_thai = (c.trang_thai === 'da_niemphong' || (c.signed_a && c.signed_b)) ? 'dang_thue' : 'cho_khach_ky';
             r.tenant_email = c.tenant_email || r.tenant_email;
+            r._contract = c;
           });
-        } catch {}
-      }
+        }
+      } catch {}
+
       if (!rooms.length) {
         grid.innerHTML = '<p style="color:#94a3b8;font-size:13.5px;">Chưa có phòng nào.</p>';
       } else {
         const adm = isAdmUser();
         grid.innerHTML = rooms.map((r, i) => {
+          const c = r._contract;
           const badgeCls = r.trang_thai === 'dang_thue' ? 'b-thue' : (r.trang_thai === 'cho_khach_ky' ? 'b-cho' : 'b-trong');
-          const badgeTxt = r.trang_thai === 'dang_thue' ? 'Đã khóa' : (r.trang_thai === 'cho_khach_ky' ? 'Chờ ký' : 'Trống');
+          let badgeTxt = r.trang_thai === 'dang_thue' ? 'Đã khóa' : (r.trang_thai === 'cho_khach_ky' ? 'HĐ dở / Chờ ký' : 'Trống');
+          if (c) {
+            if (c.trang_thai === 'da_niemphong' || (c.signed_a && c.signed_b)) badgeTxt = 'Đã khóa 2 bên';
+            else if (c.trang_thai === 'da_ky_chu_nha' || c.signed_a) badgeTxt = 'Chủ nhà đã ký';
+            else if (c.trang_thai === 'da_ky_khach' || c.signed_b) badgeTxt = 'Khách đã ký';
+            else badgeTxt = c.tenant_touched ? 'HĐ dở (Đang điền)' : 'HĐ dở';
+          }
           const hdUrl = `/hop-dong-thue-nha.html?phong_id=${encodeURIComponent(r.id)}&phong=${encodeURIComponent(r.so_phong)}` + (r.hop_dong_id ? `&id=${encodeURIComponent(r.hop_dong_id)}` : '');
+          const actionBtn = r.hop_dong_id
+            ? `<a class="btn btn-primary btn-sm" style="flex:1;" href="${hdUrl}">${adm ? 'Mở HĐ' : 'Mở HĐ & Ký'}</a>`
+            : adm
+              ? `<a class="btn btn-primary btn-sm" style="flex:1;" href="${hdUrl}">Tạo HĐ</a>`
+              : `<button class="btn btn-ghost btn-sm" style="flex:1;opacity:0.65;cursor:default;" disabled>Chờ Chủ nhà tạo HĐ</button>`;
           return `
             <div class="item-card" style="animation-delay:${i * 45}ms;">
               <div>
                 <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <span class="room-num">Phòng ${r.so_phong}</span>
+                  <span class="room-num">Phòng ${esc(r.so_phong)}</span>
                   <span class="badge ${badgeCls}">${badgeTxt}</span>
                 </div>
-                <div class="price-tag" style="margin-top:6px;">${r.gia_thue}đ / tháng</div>
+                <div class="price-tag" style="margin-top:6px;">${esc(r.gia_thue)}đ / tháng</div>
                 <div class="meta-line">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                  ${r.tenant_email || 'Chưa gán Gmail'}
+                  ${esc(r.tenant_email || 'Chưa gán Gmail')}
                 </div>
               </div>
               <div style="display:flex;gap:8px;">
-                <a class="btn btn-primary btn-sm" style="flex:1;" href="${hdUrl}">
-                  ${r.hop_dong_id ? 'Mở HĐ' : 'Tạo HĐ'}
-                </a>
-                ${adm ? `<button class="btn btn-rose btn-sm" onclick="deleteRoom('${r.id}')">Xóa</button>` : ''}
+                ${actionBtn}
+                ${adm ? `<button class="btn btn-rose btn-sm" onclick="deleteRoom('${esc(r.id)}')">Xóa</button>` : ''}
               </div>
             </div>
           `;
         }).join('');
       }
-      loadContracts();
+      loadContracts(contracts);
     }
 
-    async function loadContracts() {
-      const res = await fetch('/api/hop-dong?list=1', { headers: { Authorization: 'Bearer ' + token } });
-      if (!res.ok) return;
-      const out = await res.json();
-      const list = out.contracts || [];
-      const sealedCount = list.filter(c => c.trang_thai === 'da_niemphong').length;
+    async function loadContracts(preloaded) {
+      let list = preloaded;
+      if (!Array.isArray(list)) {
+        const res = await fetch('/api/hop-dong?list=1', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
+        if (!res.ok) return;
+        const out = await res.json();
+        list = out.contracts || [];
+      }
+      const sealedCount = list.filter(c => c.trang_thai === 'da_niemphong' || (c.signed_a && c.signed_b)).length;
       document.getElementById('stSealed').textContent = sealedCount;
       document.getElementById('stPending').textContent = list.length - sealedCount;
       document.getElementById('contractsHeading').innerHTML = `
@@ -544,21 +571,28 @@
         return;
       }
       grid.innerHTML = list.map((c, i) => {
-        const sealed = c.trang_thai === 'da_niemphong';
+        const sealed = c.trang_thai === 'da_niemphong' || (c.signed_a && c.signed_b);
         const badgeCls = sealed ? 'b-thue' : 'b-cho';
-        const badgeTxt = sealed ? 'Đã ký & khóa' : (c.trang_thai === 'cho_2_ben_ky' ? 'Mở nút ký' : 'Chờ khách điền');
+        let badgeTxt = 'HĐ dở (Chờ ký)';
+        if (sealed) badgeTxt = 'Đã ký 2 bên & khóa';
+        else if (c.trang_thai === 'da_ky_chu_nha' || c.signed_a) badgeTxt = 'Chủ nhà đã ký — chờ Khách';
+        else if (c.trang_thai === 'da_ky_khach' || c.signed_b) badgeTxt = 'Khách đã ký — chờ Chủ nhà';
+        else if (c.tenant_touched) badgeTxt = 'HĐ dở (Khách đang điền)';
+        const guestText = c.b_ten
+          ? `${c.b_ten}${c.tenant_email ? ' (' + c.tenant_email + ')' : ''}`
+          : (c.tenant_email || 'Chờ khách mở link');
         return `
           <div class="item-card" style="animation-delay:${i * 45}ms;">
             <div>
-              <div style="display:flex;justify-content:space-between;align-items:center;">
-                <span class="room-num">Phòng ${c.so_phong || '—'}</span>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <span class="room-num">Phòng ${esc(c.so_phong || '—')}</span>
                 <span class="badge ${badgeCls}">${badgeTxt}</span>
               </div>
               <div class="meta-line" style="margin-top:8px;">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
-                ${c.tenant_email || 'Chờ khách mở link'}
+                ${esc(guestText)}
               </div>
-              <div class="meta-line">Mã: <strong>${c.id}</strong></div>
+              <div class="meta-line">Mã: <strong>${esc(c.id)}</strong></div>
             </div>
             <a class="btn btn-primary btn-sm" href="/hop-dong-thue-nha.html?id=${encodeURIComponent(c.id)}">Xem & Ký</a>
           </div>

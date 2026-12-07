@@ -289,8 +289,25 @@ const O_KHACH = ["b_ten", "b_cccd", "b_ngaycap", "b_noicap", "b_sdt", "b_email",
 const DATA_JSON_TOI_DA = 1900000;
 const CHU_KY_TRONG = { drawn: false, time: "", img: null };
 
+function chuanSoPhong(s) {
+  return String(s || "").trim().replace(/^(phòng|phong|p)\s*[-:.]?\s*/i, "").trim().toLowerCase();
+}
+
 function anhHopLe(v) {
   return typeof v === "string" && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : null;
+}
+
+function locWorkflow(wf) {
+  const w = wf && typeof wf === "object" ? wf : {};
+  return {
+    readyA: Boolean(w.readyA),
+    readyB: Boolean(w.readyB),
+    tenantTouched: Boolean(w.tenantTouched),
+    signedA: Boolean(w.signedA),
+    signedB: Boolean(w.signedB),
+    signedAtA: String(w.signedAtA || ""),
+    signedAtB: String(w.signedAtB || "")
+  };
 }
 
 function locDuLieu(raw) {
@@ -305,7 +322,7 @@ function locDuLieu(raw) {
     cccdImages: { front: anhHopLe(d.cccdImages?.front), back: anhHopLe(d.cccdImages?.back) },
     sigA: chuKy(d.sigA),
     sigB: chuKy(d.sigB),
-    workflow: d.workflow || {}
+    workflow: locWorkflow(d.workflow)
   };
 }
 
@@ -313,6 +330,14 @@ function doiDieuKhoan(cu, moi) {
   const oDoi = Object.keys(moi.fields).some(k => !O_KHACH.includes(k) && String(moi.fields[k] ?? "") !== String(cu.fields?.[k] ?? ""));
   const taiSan = list => JSON.stringify((list || []).map(a => [a.name, a.qty, a.cond]));
   return oDoi || taiSan(cu.assets) !== taiSan(moi.assets);
+}
+
+function khachGuiDieuKhoanKhac(cu, moi, rawData) {
+  const rawFields = rawData?.fields && typeof rawData.fields === "object" ? rawData.fields : {};
+  const oDoi = Object.keys(rawFields).some(k => !O_KHACH.includes(k) && String(moi.fields[k] ?? "") !== String(cu.fields?.[k] ?? ""));
+  const taiSan = list => JSON.stringify((list || []).map(a => [a.name, a.qty, a.cond]));
+  const doiTaiSan = Array.isArray(rawData?.assets) && taiSan(cu.assets) !== taiSan(moi.assets);
+  return oDoi || doiTaiSan;
 }
 
 async function sha256DayDu(chuoi) {
@@ -340,16 +365,65 @@ async function xuLyHopDong(request, env, url) {
   }
 
   await baoDamBangPhongTro(env);
+  const userEmail = String(user.email || "").trim().toLowerCase();
 
   if (request.method === "GET") {
-    const isAdmin = Boolean(user.is_admin || laAdmin(user.email));
+    const isAdmin = Boolean(user.is_admin || laAdmin(userEmail));
     if (url.searchParams.get("list") === "1") {
-      const q = isAdmin
-        ? env.DANH_SACH_CHO.prepare("SELECT id, so_phong, tenant_email, trang_thai, sha256, tao_luc, cap_nhat FROM hop_dong_thue_nha ORDER BY cap_nhat DESC")
-        : env.DANH_SACH_CHO.prepare("SELECT id, so_phong, tenant_email, trang_thai, sha256, tao_luc, cap_nhat FROM hop_dong_thue_nha WHERE LOWER(tenant_email) = ? LIMIT 1").bind(user.email);
-      const { results } = await q.all();
-      return Response.json({ ok: true, contracts: results || [] });
+      const { results: rawRows } = await env.DANH_SACH_CHO.prepare(
+        `SELECT id, so_phong, tenant_email, trang_thai, sha256, tao_luc, cap_nhat,
+           json_extract(data_json, '$.fields.b_ten') AS b_ten,
+           json_extract(data_json, '$.fields.b_email') AS b_email,
+           json_extract(data_json, '$.fields.gia_thue') AS gia_thue,
+           COALESCE(json_extract(data_json, '$.workflow.signedA'), 0) AS signed_a,
+           COALESCE(json_extract(data_json, '$.workflow.signedB'), 0) AS signed_b,
+           COALESCE(json_extract(data_json, '$.workflow.tenantTouched'), 0) AS tenant_touched
+         FROM hop_dong_thue_nha
+         ORDER BY cap_nhat DESC`
+      ).all();
+
+      const allContracts = (rawRows || []).map(c => ({
+        ...c,
+        signed_a: Boolean(c.signed_a),
+        signed_b: Boolean(c.signed_b),
+        tenant_touched: Boolean(c.tenant_touched)
+      }));
+
+      if (isAdmin) {
+        return Response.json({ ok: true, contracts: allContracts });
+      }
+
+      const { results: myRooms } = await env.DANH_SACH_CHO.prepare(
+        "SELECT id, so_phong, hop_dong_id FROM phong_tro WHERE LOWER(TRIM(COALESCE(tenant_email, ''))) = ?"
+      ).bind(userEmail).all();
+
+      const myRoomHdIds = new Set((myRooms || []).map(r => r.hop_dong_id).filter(Boolean));
+      const myRoomNums = new Set((myRooms || []).map(r => chuanSoPhong(r.so_phong)).filter(Boolean));
+
+      const owned = allContracts.filter(c => {
+        const cEmail = String(c.tenant_email || "").trim().toLowerCase();
+        const bEmail = String(c.b_email || "").trim().toLowerCase();
+        const cRoom = chuanSoPhong(c.so_phong);
+        if (cEmail === userEmail || bEmail === userEmail) return true;
+        if (!cEmail && (!bEmail || bEmail === userEmail)) {
+          return myRoomHdIds.has(c.id) || (Boolean(cRoom) && myRoomNums.has(cRoom));
+        }
+        return false;
+      });
+
+      if (owned.length > 0) {
+        return Response.json({ ok: true, contracts: owned });
+      }
+
+      // Khách mới chưa gắn Gmail trước: trả các hợp đồng đang làm dở chưa gán cho khách khác.
+      const unclaimed = allContracts.filter(c => {
+        const cEmail = String(c.tenant_email || "").trim().toLowerCase();
+        const bEmail = String(c.b_email || "").trim().toLowerCase();
+        return !cEmail && (!bEmail || bEmail === userEmail) && c.trang_thai !== "da_niemphong";
+      });
+      return Response.json({ ok: true, contracts: unclaimed });
     }
+
     const id = (url.searchParams.get("id") || "").trim();
     if (!id) return Response.json({ ok: false, loiNhan: "Thiếu mã hợp đồng." }, { status: 400 });
     const row = await env.DANH_SACH_CHO.prepare(
@@ -357,7 +431,8 @@ async function xuLyHopDong(request, env, url) {
     ).bind(id).first();
     if (!row) return Response.json({ ok: false, loiNhan: "Không tìm thấy hợp đồng này." }, { status: 404 });
 
-    const allowed = isAdmin || (row.owner_id === user.id) || (!row.tenant_email) || (row.tenant_email.toLowerCase() === user.email);
+    const rowTenantEmail = String(row.tenant_email || "").trim().toLowerCase();
+    const allowed = isAdmin || (row.owner_id === user.id) || (!rowTenantEmail) || (rowTenantEmail === userEmail);
     if (!allowed) {
       return Response.json(
         { ok: false, loiNhan: "Tài khoản của bạn không có quyền xem hợp đồng phòng này." },
@@ -367,8 +442,8 @@ async function xuLyHopDong(request, env, url) {
 
     // Báo sớm cho Khách nếu Gmail này đã đứng tên một hợp đồng khác (trước khi họ mất công điền).
     const khac = isAdmin ? null : await env.DANH_SACH_CHO.prepare(
-      "SELECT id FROM hop_dong_thue_nha WHERE LOWER(tenant_email) = ? AND id != ? LIMIT 1"
-    ).bind(user.email, id).first();
+      "SELECT id FROM hop_dong_thue_nha WHERE LOWER(TRIM(COALESCE(tenant_email, ''))) = ? AND id != ? LIMIT 1"
+    ).bind(userEmail, id).first();
 
     return Response.json({
       ok: true,
@@ -391,21 +466,15 @@ async function xuLyHopDong(request, env, url) {
       return Response.json({ ok: false, loiNhan: "Dữ liệu JSON không hợp lệ." }, { status: 400 });
     }
     const id = (body.id || url.searchParams.get("id") || ("HD-" + crypto.randomUUID().slice(0, 8).toUpperCase())).trim();
-    const existing = await env.DANH_SACH_CHO.prepare(
-      "SELECT trang_thai, owner_id, tenant_email, data_json, so_phong FROM hop_dong_thue_nha WHERE id = ?"
-    ).bind(id).first();
-
-    const isAdmin = Boolean(user.is_admin || laAdmin(user.email));
-
-    if (!isAdmin && !existing) {
-      return tuChoi(403, "Chỉ Chủ nhà được tạo hợp đồng mới. Bạn hãy mở đúng link hợp đồng Chủ nhà gửi.");
-    }
+    const isAdmin = Boolean(user.is_admin || laAdmin(userEmail));
+    const inc = locDuLieu(body.data);
+    const loiBanCu = () => tuChoi(409, "Hợp đồng vừa được cập nhật. Bạn xem lại nội dung mới rồi bấm lại nhé.", { stale: true });
 
     // Quy tắc bắt buộc: mỗi Khách thuê chỉ được có DUY NHẤT 1 hợp đồng.
     if (!isAdmin) {
       const otherContract = await env.DANH_SACH_CHO.prepare(
-        "SELECT id FROM hop_dong_thue_nha WHERE LOWER(tenant_email) = ? AND id != ? LIMIT 1"
-      ).bind(user.email, id).first();
+        "SELECT id FROM hop_dong_thue_nha WHERE LOWER(TRIM(COALESCE(tenant_email, ''))) = ? AND id != ? LIMIT 1"
+      ).bind(userEmail, id).first();
       if (otherContract) {
         return Response.json(
           { ok: false, existing_id: otherContract.id, loiNhan: `Mỗi khách thuê chỉ được có duy nhất 1 hợp đồng. Tài khoản của bạn đã có hợp đồng mã ${otherContract.id}.` },
@@ -414,113 +483,267 @@ async function xuLyHopDong(request, env, url) {
       }
     }
 
-    if (existing && existing.trang_thai === "da_niemphong") {
-      return Response.json(
-        { ok: false, loiNhan: "Hợp đồng này đã được niêm phong SHA-256, không thể chỉnh sửa." },
-        { status: 409 }
-      );
-    }
-    if (existing) {
-      const allowed = isAdmin || (existing.owner_id === user.id) || (!existing.tenant_email) || (existing.tenant_email.toLowerCase() === user.email);
-      if (!allowed) {
-        return Response.json({ ok: false, loiNhan: "Bạn không có quyền ký hoặc sửa hợp đồng này." }, { status: 403 });
+    let finalMerged = null;
+    let finalSoPhong = "";
+    let finalTenantEmail = "";
+    let finalTrangThai = "cho_khach_ky";
+    let finalSha256 = null;
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const existing = await env.DANH_SACH_CHO.prepare(
+        "SELECT trang_thai, owner_id, tenant_email, data_json, so_phong FROM hop_dong_thue_nha WHERE id = ?"
+      ).bind(id).first();
+
+      if (!isAdmin && !existing) {
+        return tuChoi(403, "Chỉ Chủ nhà được tạo hợp đồng mới. Bạn hãy mở đúng link hợp đồng Chủ nhà gửi.");
+      }
+
+      const prev = existing ? JSON.parse(existing.data_json || "{}") : {};
+      const prevWf = locWorkflow(prev.workflow);
+
+      if (existing && (existing.trang_thai === "da_niemphong" || (prevWf.signedA && prevWf.signedB))) {
+        return tuChoi(409, "Hợp đồng này đã được niêm phong SHA-256, không thể chỉnh sửa.");
+      }
+      if (existing) {
+        const existingTenantEmail = String(existing.tenant_email || "").trim().toLowerCase();
+        const allowed = isAdmin || (existing.owner_id === user.id) || (!existingTenantEmail) || (existingTenantEmail === userEmail);
+        if (!allowed) {
+          return tuChoi(403, "Bạn không có quyền ký hoặc sửa hợp đồng này.");
+        }
+      }
+
+      const rev = Number(prev.rev || 0);
+      const dungBanMoiNhat = Number(body.base_rev) === rev;
+      const kyA = isAdmin && Boolean(inc.workflow.signedA);
+      const kyB = !isAdmin && Boolean(inc.workflow.signedB);
+
+      let mergedData;
+      if (!isAdmin) {
+        // Khách thuê: có thể lưu nháp từng phần bất kỳ lúc nào hoặc ký khóa 1 lần; đã ký thì khóa cứng vĩnh viễn.
+        if (prevWf.signedB) {
+          return tuChoi(409, "Bạn đã ký hợp đồng này rồi, thông tin và chữ ký đã được khóa vĩnh viễn, không thể chỉnh sửa.");
+        }
+        if (kyB) {
+          if (!dungBanMoiNhat) return loiBanCu();
+          if (khachGuiDieuKhoanKhac(prev, inc, body.data)) return loiBanCu();
+          const bTenCheck = String((inc.fields.b_ten !== undefined ? inc.fields.b_ten : prev.fields?.b_ten) || "").trim();
+          const bCccdCheck = String((inc.fields.b_cccd !== undefined ? inc.fields.b_cccd : prev.fields?.b_cccd) || "").trim();
+          const frontImg = inc.cccdImages.front || anhHopLe(prev.cccdImages?.front);
+          const backImg = inc.cccdImages.back || anhHopLe(prev.cccdImages?.back);
+          const thieu = [];
+          if (!bTenCheck) thieu.push("Họ tên");
+          if (!bCccdCheck) thieu.push("Số CCCD");
+          if (!frontImg) thieu.push("Ảnh CCCD mặt trước");
+          if (!backImg) thieu.push("Ảnh CCCD mặt sau");
+          if (!inc.sigB.drawn) thieu.push("Chữ ký");
+          if (thieu.length) return tuChoi(400, "Còn thiếu: " + thieu.join(", ") + ".");
+        }
+
+        const fields = { ...(prev.fields || {}) };
+        O_KHACH.forEach(k => { if (inc.fields[k] !== undefined) fields[k] = inc.fields[k]; });
+        if (!String(fields.b_email || "").trim()) fields.b_email = userEmail;
+
+        const nextCccd = (body.data?.cccdImages && typeof body.data.cccdImages === "object")
+          ? inc.cccdImages
+          : { front: anhHopLe(prev.cccdImages?.front), back: anhHopLe(prev.cccdImages?.back) };
+        const nextCoTenants = Array.isArray(body.data?.coTenants) ? inc.coTenants : (prev.coTenants || []);
+        const signedAtB = kyB ? (inc.sigB.time || inc.workflow.signedAtB || new Date().toISOString()) : "";
+        const sigBOut = kyB ? { ...inc.sigB, time: inc.sigB.time || signedAtB } : { ...CHU_KY_TRONG };
+
+        mergedData = {
+          fields,
+          assets: prev.assets || [],
+          coTenants: nextCoTenants,
+          cccdImages: nextCccd,
+          sigA: prev.sigA || { ...CHU_KY_TRONG },
+          sigB: sigBOut,
+          workflow: {
+            readyA: Boolean(prevWf.readyA),
+            readyB: kyB || Boolean(prevWf.readyB),
+            tenantTouched: true,
+            signedA: Boolean(prevWf.signedA),
+            signedB: kyB,
+            signedAtA: prevWf.signedAtA || "",
+            signedAtB
+          }
+        };
+      } else {
+        // Chủ nhà: nếu Chủ nhà đã ký thì khóa cứng vĩnh viễn; nếu Khách đã ký thì khóa điều khoản, chỉ cho Chủ nhà ký.
+        if (prevWf.signedA) {
+          return tuChoi(409, "Chủ nhà đã ký hợp đồng này rồi, điều khoản và chữ ký đã được khóa vĩnh viễn, không thể chỉnh sửa.");
+        }
+
+        if (prevWf.signedB) {
+          if (!kyA) {
+            return tuChoi(409, "Khách thuê đã ký nên điều khoản đã khóa, không thể sửa. Chủ nhà chỉ có thể ký xác nhận.", { stale: true });
+          }
+          if (!dungBanMoiNhat) return loiBanCu();
+          if (!inc.sigA.drawn) return tuChoi(400, "Chủ nhà chưa vẽ chữ ký.");
+          const signedAtA = inc.sigA.time || inc.workflow.signedAtA || new Date().toISOString();
+          mergedData = {
+            fields: prev.fields || {},
+            assets: prev.assets || [],
+            coTenants: prev.coTenants || [],
+            cccdImages: prev.cccdImages || { front: null, back: null },
+            sigA: { ...inc.sigA, time: inc.sigA.time || signedAtA },
+            sigB: prev.sigB || { ...CHU_KY_TRONG },
+            workflow: {
+              readyA: true,
+              readyB: true,
+              tenantTouched: true,
+              signedA: true,
+              signedB: true,
+              signedAtA,
+              signedAtB: prevWf.signedAtB || prev.sigB?.time || ""
+            }
+          };
+        } else {
+          if (kyA) {
+            if (existing && !dungBanMoiNhat) return loiBanCu();
+            if (!inc.sigA.drawn) return tuChoi(400, "Chủ nhà chưa vẽ chữ ký.");
+            const checkSoPhong = String(body.so_phong || inc.fields.so_phong || existing?.so_phong || "").trim();
+            const checkATen = String(inc.fields.a_ten ?? prev.fields?.a_ten ?? "").trim();
+            if (!checkSoPhong || !checkATen) {
+              return tuChoi(400, "Vui lòng nhập Số phòng và Họ tên Chủ nhà trước khi ký khóa.");
+            }
+          }
+
+          const khachDaNhap = Boolean(prevWf.tenantTouched || prevWf.readyB);
+          const fields = { ...(prev.fields || {}), ...inc.fields };
+          if (khachDaNhap) {
+            O_KHACH.forEach(k => {
+              if (prev.fields?.[k] !== undefined) fields[k] = prev.fields[k];
+              else delete fields[k];
+            });
+          }
+
+          const nextAssets = Array.isArray(body.data?.assets) ? inc.assets : (prev.assets || []);
+          const nextCoTenants = khachDaNhap
+            ? (prev.coTenants || [])
+            : (Array.isArray(body.data?.coTenants) ? inc.coTenants : (prev.coTenants || []));
+          const nextCccd = khachDaNhap
+            ? (prev.cccdImages || { front: null, back: null })
+            : ((body.data?.cccdImages && typeof body.data.cccdImages === "object")
+              ? inc.cccdImages
+              : (prev.cccdImages || { front: null, back: null }));
+          const signedAtA = kyA ? (inc.sigA.time || inc.workflow.signedAtA || new Date().toISOString()) : "";
+          const sigAOut = kyA ? { ...inc.sigA, time: inc.sigA.time || signedAtA } : { ...CHU_KY_TRONG };
+
+          mergedData = {
+            fields,
+            assets: nextAssets,
+            coTenants: nextCoTenants,
+            cccdImages: nextCccd,
+            sigA: sigAOut,
+            sigB: khachDaNhap ? (prev.sigB || { ...CHU_KY_TRONG }) : { ...CHU_KY_TRONG },
+            workflow: {
+              readyA: Boolean(kyA || inc.workflow.readyA || prevWf.readyA),
+              readyB: Boolean(prevWf.readyB),
+              tenantTouched: Boolean(prevWf.tenantTouched || prevWf.readyB),
+              signedA: kyA,
+              signedB: false,
+              signedAtA,
+              signedAtB: ""
+            }
+          };
+        }
+      }
+
+      mergedData.rev = rev + 1;
+      const wf = mergedData.workflow;
+      const bothSigned = Boolean(wf.signedA && wf.signedB);
+      const soPhong = isAdmin
+        ? String(body.so_phong || mergedData.fields.so_phong || existing?.so_phong || "").trim()
+        : (existing.so_phong || "");
+
+      let tenantEmail;
+      if (!isAdmin) {
+        tenantEmail = userEmail;
+      } else if (prevWf.tenantTouched || prevWf.readyB || prevWf.signedB) {
+        tenantEmail = String(existing?.tenant_email || prev.fields?.b_email || "").trim().toLowerCase();
+      } else {
+        tenantEmail = String(body.tenant_email || mergedData.fields.b_email || existing?.tenant_email || "").trim().toLowerCase();
+        if (!tenantEmail) {
+          let phongRow = null;
+          if (body.phong_id) {
+            phongRow = await env.DANH_SACH_CHO.prepare("SELECT tenant_email FROM phong_tro WHERE id = ?").bind(String(body.phong_id).trim()).first();
+          }
+          if (!phongRow) {
+            phongRow = await env.DANH_SACH_CHO.prepare("SELECT tenant_email FROM phong_tro WHERE hop_dong_id = ?").bind(id).first();
+          }
+          if (!phongRow && soPhong) {
+            const { results: allRooms } = await env.DANH_SACH_CHO.prepare("SELECT so_phong, tenant_email FROM phong_tro").all();
+            const target = chuanSoPhong(soPhong);
+            const matched = (allRooms || []).filter(r => chuanSoPhong(r.so_phong) === target && String(r.tenant_email || "").trim());
+            if (matched.length === 1) phongRow = matched[0];
+          }
+          if (phongRow?.tenant_email) {
+            tenantEmail = String(phongRow.tenant_email).trim().toLowerCase();
+            if (!String(mergedData.fields.b_email || "").trim()) {
+              mergedData.fields.b_email = tenantEmail;
+            }
+          }
+        }
+      }
+
+      const trangThai = bothSigned
+        ? "da_niemphong"
+        : wf.signedA
+          ? "da_ky_chu_nha"
+          : wf.signedB
+            ? "da_ky_khach"
+            : "cho_khach_ky";
+
+      const dataJson = JSON.stringify(mergedData);
+      if (new TextEncoder().encode(dataJson).length > DATA_JSON_TOI_DA) {
+        return tuChoi(413, "Ảnh quá nặng nên không lưu được. Bạn chụp lại CCCD (ảnh nhỏ hơn) hoặc bớt ảnh người ở cùng.");
+      }
+
+      const anySigned = Boolean(wf.signedA || wf.signedB);
+      const sha256 = anySigned ? await sha256DayDu(dataJson) : null;
+
+      if (existing) {
+        const kq = await env.DANH_SACH_CHO.prepare(
+          "UPDATE hop_dong_thue_nha SET so_phong = ?, tenant_email = ?, data_json = ?, trang_thai = ?, sha256 = ?, cap_nhat = datetime('now') WHERE id = ? AND data_json = ?"
+        ).bind(soPhong, tenantEmail, dataJson, trangThai, sha256, id, existing.data_json).run();
+        if (kq.meta?.changes) {
+          finalMerged = mergedData;
+          finalSoPhong = soPhong;
+          finalTenantEmail = tenantEmail;
+          finalTrangThai = trangThai;
+          finalSha256 = sha256;
+          break;
+        }
+        if (kyA || kyB || attempt === 2) return loiBanCu();
+      } else {
+        try {
+          await env.DANH_SACH_CHO.prepare(
+            "INSERT INTO hop_dong_thue_nha (id, so_phong, owner_id, tenant_email, data_json, trang_thai, sha256) VALUES (?, ?, ?, ?, ?, ?, ?)"
+          ).bind(id, soPhong, user.id, tenantEmail, dataJson, trangThai, sha256).run();
+          finalMerged = mergedData;
+          finalSoPhong = soPhong;
+          finalTenantEmail = tenantEmail;
+          finalTrangThai = trangThai;
+          finalSha256 = sha256;
+          break;
+        } catch (err) {
+          if (kyA || kyB || attempt === 2) return loiBanCu();
+        }
       }
     }
 
-    const prev = existing ? JSON.parse(existing.data_json || "{}") : {};
-    const prevWf = prev.workflow || {};
-    const inc = locDuLieu(body.data);
-    const rev = Number(prev.rev || 0);
-    const dungBanMoiNhat = Number(body.base_rev) === rev;
-    const loiBanCu = () => tuChoi(409, "Hợp đồng vừa được cập nhật. Bạn xem lại nội dung mới rồi bấm lại nhé.", { stale: true });
-
-    let mergedData;
-    if (!isAdmin) {
-      // Khách thuê: điền + ký trong một lần bấm, chỉ ghi được phần Bên B.
-      if (!prevWf.readyA) return tuChoi(409, "Chủ nhà chưa hoàn tất điều khoản nên bạn chưa ký được.");
-      if (!dungBanMoiNhat) return loiBanCu();
-      const thieu = [];
-      if (!String(inc.fields.b_ten || "").trim()) thieu.push("Họ tên");
-      if (!String(inc.fields.b_cccd || "").trim()) thieu.push("Số CCCD");
-      if (!inc.cccdImages.front) thieu.push("Ảnh CCCD mặt trước");
-      if (!inc.cccdImages.back) thieu.push("Ảnh CCCD mặt sau");
-      if (!inc.sigB.drawn) thieu.push("Chữ ký");
-      if (thieu.length) return tuChoi(400, "Còn thiếu: " + thieu.join(", ") + ".");
-      const fields = { ...(prev.fields || {}) };
-      O_KHACH.forEach(k => { if (inc.fields[k] !== undefined) fields[k] = inc.fields[k]; });
-      mergedData = {
-        fields,
-        assets: prev.assets || [],
-        coTenants: inc.coTenants,
-        cccdImages: inc.cccdImages,
-        sigA: prev.sigA || { ...CHU_KY_TRONG },
-        sigB: inc.sigB,
-        workflow: { readyA: true, readyB: true, signedA: Boolean(prevWf.signedA), signedB: true }
-      };
-    } else {
-      // Chủ nhà: không bao giờ ghi đè dữ liệu Khách đã gửi.
-      const khachDaGui = Boolean(prevWf.readyB);
-      const doi = Boolean(existing) && doiDieuKhoan(prev, inc);
-      if (doi && prevWf.signedB) {
-        return tuChoi(409, "Khách thuê đã ký trên điều khoản hiện tại nên không đổi được nữa. Hãy tải lại trang.", { stale: true });
-      }
-      const kyNgay = Boolean(inc.workflow.signedA) && !prevWf.signedA;
-      if (kyNgay) {
-        if (!prevWf.signedB) return tuChoi(409, "Khách thuê chưa ký nên Chủ nhà chưa ký khóa được.", { stale: true });
-        if (!dungBanMoiNhat) return loiBanCu();
-        if (!inc.sigA.drawn) return tuChoi(400, "Chủ nhà chưa vẽ chữ ký.");
-      }
-      const fields = { ...(prev.fields || {}), ...inc.fields };
-      if (khachDaGui) {
-        O_KHACH.forEach(k => { if (prev.fields?.[k] !== undefined) fields[k] = prev.fields[k]; });
-      }
-      const giuKyA = Boolean(prevWf.signedA) && !doi;
-      mergedData = {
-        fields,
-        assets: inc.assets,
-        coTenants: khachDaGui ? (prev.coTenants || []) : inc.coTenants,
-        cccdImages: khachDaGui ? (prev.cccdImages || { front: null, back: null }) : inc.cccdImages,
-        sigA: kyNgay ? inc.sigA : giuKyA ? prev.sigA : (prevWf.signedA ? { ...CHU_KY_TRONG } : inc.sigA),
-        sigB: khachDaGui ? (prev.sigB || { ...CHU_KY_TRONG }) : { ...CHU_KY_TRONG },
-        workflow: { readyA: true, readyB: khachDaGui, signedA: kyNgay || giuKyA, signedB: Boolean(prevWf.signedB) }
-      };
-    }
-    mergedData.rev = rev + 1;
-
-    const wf = mergedData.workflow;
-    const bothSigned = Boolean(wf.signedA && wf.signedB);
-    const soPhong = isAdmin
-      ? String(body.so_phong || mergedData.fields.so_phong || existing?.so_phong || "").trim()
-      : (existing.so_phong || "");
-    const tenantEmail = !isAdmin
-      ? user.email
-      : prevWf.readyB
-        ? (existing.tenant_email || "")
-        : String(body.tenant_email || mergedData.fields.b_email || "").trim().toLowerCase();
-    const trangThai = bothSigned ? "da_niemphong" : (wf.readyA && wf.readyB ? "cho_2_ben_ky" : "cho_khach_ky");
-    const dataJson = JSON.stringify(mergedData);
-    if (new TextEncoder().encode(dataJson).length > DATA_JSON_TOI_DA) {
-      return tuChoi(413, "Ảnh quá nặng nên không lưu được. Bạn chụp lại CCCD (ảnh nhỏ hơn) hoặc bớt ảnh người ở cùng.");
-    }
-    const sha256 = bothSigned ? await sha256DayDu(dataJson) : null;
-
-    if (existing) {
-      // Chỉ ghi nếu dữ liệu chưa bị người khác đổi kể từ lúc đọc.
-      const kq = await env.DANH_SACH_CHO.prepare(
-        "UPDATE hop_dong_thue_nha SET so_phong = ?, tenant_email = ?, data_json = ?, trang_thai = ?, sha256 = ?, cap_nhat = datetime('now') WHERE id = ? AND data_json = ?"
-      ).bind(soPhong, tenantEmail, dataJson, trangThai, sha256, id, existing.data_json).run();
-      if (!kq.meta?.changes) return loiBanCu();
-    } else {
-      await env.DANH_SACH_CHO.prepare(
-        "INSERT INTO hop_dong_thue_nha (id, so_phong, owner_id, tenant_email, data_json, trang_thai, sha256) VALUES (?, ?, ?, ?, ?, ?, ?)"
-      ).bind(id, soPhong, user.id, tenantEmail, dataJson, trangThai, sha256).run();
-    }
-
-    await dongBoPhong(env, { id, soPhong, tenantEmail, trangThai, phongId: isAdmin ? body.phong_id : null, isAdmin });
+    await dongBoPhong(env, {
+      id,
+      soPhong: finalSoPhong,
+      tenantEmail: finalTenantEmail,
+      trangThai: finalTrangThai,
+      phongId: isAdmin ? body.phong_id : null,
+      isAdmin
+    });
 
     // Tự động lưu trọn bộ Hợp đồng + Ảnh CCCD 2 mặt (tất cả người ở) + Chữ ký về Google Drive khi 2 bên ký khóa xong
     let driveUrl = null;
-    if (trangThai === "da_niemphong" && env.DRIVE_WEBHOOK_URL) {
+    if (finalTrangThai === "da_niemphong" && env.DRIVE_WEBHOOK_URL) {
       try {
         const dResp = await fetch(env.DRIVE_WEBHOOK_URL, {
           method: "POST",
@@ -528,10 +751,10 @@ async function xuLyHopDong(request, env, url) {
           body: JSON.stringify({
             type: "hop_dong",
             id,
-            so_phong: soPhong,
-            tenant_email: tenantEmail,
-            sha256,
-            data: mergedData
+            so_phong: finalSoPhong,
+            tenant_email: finalTenantEmail,
+            sha256: finalSha256,
+            data: finalMerged
           })
         });
         if (dResp.ok) {
@@ -541,7 +764,14 @@ async function xuLyHopDong(request, env, url) {
       } catch {}
     }
 
-    return Response.json({ ok: true, id, trang_thai: trangThai, sha256, drive_url: driveUrl, data: mergedData });
+    return Response.json({
+      ok: true,
+      id,
+      trang_thai: finalTrangThai,
+      sha256: finalSha256,
+      drive_url: driveUrl,
+      data: finalMerged
+    });
   }
 
   return Response.json({ ok: false, loiNhan: "Phương thức không được hỗ trợ." }, { status: 405 });
@@ -562,9 +792,12 @@ async function dongBoPhong(env, { id, soPhong, tenantEmail, trangThai, phongId, 
     return;
   }
   if (!isAdmin || !soPhong) return;
+  const target = chuanSoPhong(soPhong);
+  if (!target) return;
   // Chỉ tự khớp khi đúng MỘT phòng mang số này và phòng đó chưa gắn hợp đồng nào.
-  const { results: cungSo } = await db.prepare("SELECT id, hop_dong_id FROM phong_tro WHERE so_phong = ?").bind(soPhong).all();
-  if (cungSo?.length === 1 && !cungSo[0].hop_dong_id) await capNhat(cungSo[0].id);
+  const { results: allRooms } = await db.prepare("SELECT id, so_phong, hop_dong_id FROM phong_tro").all();
+  const cungSo = (allRooms || []).filter(r => chuanSoPhong(r.so_phong) === target);
+  if (cungSo.length === 1 && !cungSo[0].hop_dong_id) await capNhat(cungSo[0].id);
 }
 
 async function docAnhCongTo(request, env) {
